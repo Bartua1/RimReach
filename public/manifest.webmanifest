@@ -1,0 +1,9 @@
+{
+  "name": "RimReach — Vertical Jump Trainer",
+  "short_name": "RimReach",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#FFFFFF",
+  "description": "Plyometrics and vertical jump tracker for basketball players"
+}

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="RimReach">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>RimReach</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to content</a>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="14" cy="14" r="11"></circle>
+            <path d="M14 3v22M3 14h22"></path>
+            <path d="M6.5 6.5c4.2 4.2 4.2 10.8 0 15M21.5 6.5c-4.2 4.2-4.2 10.8 0 15"></path>
+          </svg>
+        </span>
+        <span class="brand-name">RimReach</span>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Primary">
+        <button type="button" class="nav-btn is-active" data-view="train" aria-current="page">Train</button>
+        <button type="button" class="nav-btn" data-view="load">Load</button>
+        <button type="button" class="nav-btn" data-view="plan">Plan</button>
+        <button type="button" class="nav-btn" data-view="jump">Jump</button>
+      </nav>
+
+      <div id="header-load-slot"></div>
+    </header>
+
+    <main class="app-main">
+      <!-- Compact Top Timer Bar -->
+      <section class="timer-bar" id="timer-strip" aria-label="Workout timer">
+        <div class="timer-top">
+          <div class="timer-display">
+            <output class="timer-clock" id="session-clock" aria-live="off">00:00</output>
+            <span class="timer-rest-inline" id="rest-inline" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>
+              <output id="rest-clock" aria-live="off">00:00</output>
+              <button type="button" class="icon-btn-xs" id="btn-stop-rest" aria-label="Stop rest timer">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </span>
+          </div>
+
+          <div class="timer-controls">
+            <button type="button" class="btn btn-primary" id="btn-toggle-timer" aria-label="Start workout">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+              <span>Start</span>
+            </button>
+            <button type="button" class="icon-btn icon-btn-ok" id="btn-finish-session" aria-label="Finish and save session" title="Finish &amp; Save" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </button>
+            <button type="button" class="icon-btn" id="btn-reset-timer" aria-label="Reset timer" title="Reset" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="rest-presets" role="group" aria-label="Rest countdown">
+          <span class="rest-icon-label" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+          </span>
+          <button type="button" class="chip-btn" data-rest="60">60s</button>
+          <button type="button" class="chip-btn" data-rest="90">90s</button>
+          <button type="button" class="chip-btn" data-rest="120">2m</button>
+          <button type="button" class="chip-btn" data-rest="150">2.5m</button>
+        </div>
+      </section>
+
+      <!-- VIEW: TRAIN -->
+      <section class="view-panel" id="view-train" data-panel="train">
+        <div class="segmented-bar" id="workout-selector" role="group" aria-label="Select workout day"></div>
+
+        <div class="section-bar">
+          <div class="section-title-group">
+            <h1 id="main-heading" tabindex="-1">Day A</h1>
+            <span class="meta-inline" id="session-meta"></span>
+          </div>
+          <button type="button" class="icon-btn" id="btn-open-add-exercise" aria-label="Add exercise" title="Add exercise">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+        </div>
+
+        <ol class="exercise-sheet" id="exercise-list"></ol>
+      </section>
+
+      <!-- VIEW: LOAD & HISTORY -->
+      <section class="view-panel" id="view-load" data-panel="load" hidden>
+        <div class="load-banner" id="load-banner"></div>
+
+        <div class="stat-strip" id="load-metrics-grid"></div>
+
+        <div class="flat-block">
+          <div class="block-head">
+            <h2>Last 14 Days</h2>
+            <span class="meta-inline">min / day</span>
+          </div>
+          <div class="bar-chart" id="volume-chart" role="img" aria-label="Training minutes over the last 14 days"></div>
+        </div>
+
+        <div class="flat-block">
+          <div class="block-head">
+            <h2>History</h2>
+            <button type="button" class="icon-btn" id="btn-quick-log-pickup" aria-label="Log quick session" title="Log quick session">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+          </div>
+          <div id="session-history-list"></div>
+        </div>
+      </section>
+
+      <!-- VIEW: 12-WEEK PLAN -->
+      <section class="view-panel" id="view-plan" data-panel="plan" hidden>
+        <div class="flat-block">
+          <h2>Phases</h2>
+          <div class="phase-list" id="phase-grid"></div>
+        </div>
+
+        <div class="flat-block">
+          <h2>Weekly Split</h2>
+          <div class="table-wrap">
+            <table class="schedule-table">
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Session</th>
+                  <th scope="col">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Mon</th><td>Day A — Two-Foot Elasticity</td><td>40m</td></tr>
+                <tr><th scope="row">Tue</th><td>Rest / Light Shootaround</td><td>0–30m</td></tr>
+                <tr><th scope="row">Wed</th><td>Day B — Unilateral Power</td><td>38m</td></tr>
+                <tr><th scope="row">Thu</th><td>Court — Pickup (Optional)</td><td>45–60m</td></tr>
+                <tr><th scope="row">Fri</th><td>Rest</td><td>0m</td></tr>
+                <tr><th scope="row">Sat</th><td>Day C — Approach &amp; Reactive</td><td>42m</td></tr>
+                <tr><th scope="row">Sun</th><td>Rest</td><td>0m</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="flat-block">
+          <h2>Load Zones</h2>
+          <ul class="zone-list">
+            <li><span class="effort-pill effort-soft">Under</span> &lt; 2 sessions or &lt; 75 min/wk</li>
+            <li><span class="effort-pill effort-optimal">Optimal</span> 2–3 sessions, 75–165 min/wk, soreness ≤ 4</li>
+            <li><span class="effort-pill effort-high">Caution</span> 4 sessions, back-to-back days, soreness 5–6</li>
+            <li><span class="effort-pill effort-max">Over</span> 5+ sessions, &gt; 220 min/wk, soreness ≥ 7</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- VIEW: VERTICAL JUMP LOG -->
+      <section class="view-panel" id="view-jump" data-panel="jump" hidden>
+        <div class="section-bar">
+          <h2>Vertical Jump</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-jump-dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span>Log</span>
+          </button>
+        </div>
+
+        <div class="stat-strip" id="jump-summary-grid"></div>
+
+        <div class="flat-block">
+          <div id="rim-gauge"></div>
+        </div>
+
+        <div class="flat-block">
+          <h2>Tests</h2>
+          <div id="jump-history-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button type="button" class="mobile-nav-btn is-active" data-view="train" aria-current="page">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+        <span>Train</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="load">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
+        <span>Load</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="plan">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="8" y1="2" x2="8" y2="6"></line><line x1="16" y1="2" x2="16" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        <span>Plan</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="jump">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+        <span>Jump</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- DIALOG: Finish & Log Session -->
+  <dialog id="dialog-finish-session" closedby="any" aria-labelledby="finish-dialog-title">
+    <form method="dialog" class="dialog-form" id="form-finish-session">
+      <div class="dialog-head">
+        <h1 id="finish-dialog-title">Save Session</h1>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="field-row">
+          <div class="field">
+            <label for="finish-workout">Session</label>
+            <select id="finish-workout" name="workoutId"></select>
+          </div>
+          <div class="field">
+            <label for="finish-minutes">Minutes</label>
+            <input id="finish-minutes" name="durationMinutes" type="number" min="1" max="240" required autofocus>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="finish-rpe">Effort (1–10)</label>
+            <input id="finish-rpe" name="rpe" type="number" min="1" max="10" value="7" required>
+          </div>
+          <div class="field">
+            <label for="finish-soreness">Knee Feel (0–10)</label>
+            <input id="finish-soreness" name="kneeSoreness" type="number" min="0" max="10" value="2" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="finish-notes">Notes</label>
+          <textarea id="finish-notes" name="notes" rows="2"></textarea>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: Edit Exercise -->
+  <dialog id="dialog-edit-exercise" closedby="any" aria-labelledby="edit-ex-title">
+    <form method="dialog" class="dialog-form" id="form-edit-exercise">
+      <div class="dialog-head">
+        <h1 id="edit-ex-title">Edit Exercise</h1>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
+      </div>
+
+      <div class="dialog-body">
+        <input type="hidden" id="edit-ex-workout-id">
+        <input type="hidden" id="edit-ex-id">
+
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-ex-name">Name</label>
+            <input id="edit-ex-name" type="text" required autofocus>
+          </div>
+          <div class="field">
+            <label for="edit-ex-effort">Effort</label>
+            <select id="edit-ex-effort">
+              <option value="soft">Soft (Warm-up)</option>
+              <option value="controlled">Controlled</option>
+              <option value="high">High Effort</option>
+              <option value="max">Max Effort</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="edit-ex-link">Video URL</label>
+          <input id="edit-ex-link" type="url" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-ex-sets">Sets</label>
+            <input id="edit-ex-sets" type="number" min="1" max="12" required>
+          </div>
+          <div class="field">
+            <label for="edit-ex-reps">Reps</label>
+            <input id="edit-ex-reps" type="text" required>
+          </div>
+          <div class="field">
+            <label for="edit-ex-rest">Rest (s)</label>
+            <input id="edit-ex-rest" type="number" min="0" max="600" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="edit-ex-cues">Cue</label>
+          <textarea id="edit-ex-cues" rows="2"></textarea>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: Add Exercise -->
+  <dialog id="dialog-add-exercise" closedby="any" aria-labelledby="add-ex-title">
+    <form method="dialog" class="dialog-form" id="form-add-exercise">
+      <div class="dialog-head">
+        <h1 id="add-ex-title">Add Exercise</h1>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="field-row">
+          <div class="field">
+            <label for="add-ex-name">Name</label>
+            <input id="add-ex-name" type="text" required autofocus>
+          </div>
+          <div class="field">
+            <label for="add-ex-effort">Effort</label>
+            <select id="add-ex-effort">
+              <option value="soft">Soft (Warm-up)</option>
+              <option value="controlled">Controlled</option>
+              <option value="high" selected>High Effort</option>
+              <option value="max">Max Effort</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="add-ex-link">Video URL (optional)</label>
+          <input id="add-ex-link" type="url" placeholder="https://...">
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="add-ex-sets">Sets</label>
+            <input id="add-ex-sets" type="number" min="1" max="12" value="3" required>
+          </div>
+          <div class="field">
+            <label for="add-ex-reps">Reps</label>
+            <input id="add-ex-reps" type="text" value="5 reps" required>
+          </div>
+          <div class="field">
+            <label for="add-ex-rest">Rest (s)</label>
+            <input id="add-ex-rest" type="number" min="0" max="600" value="90" required>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="add-ex-contacts">Contacts</label>
+            <input id="add-ex-contacts" type="number" min="0" max="200" value="15" required>
+          </div>
+          <div class="field">
+            <label for="add-ex-cues">Cue</label>
+            <input id="add-ex-cues" type="text">
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: Log Vertical Jump Test -->
+  <dialog id="dialog-jump-test" closedby="any" aria-labelledby="jump-dialog-title">
+    <form method="dialog" class="dialog-form" id="form-jump-test">
+      <div class="dialog-head">
+        <h1 id="jump-dialog-title">Log Jump Test</h1>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="field">
+          <label for="jump-type">Type</label>
+          <select id="jump-type">
+            <option value="Approach (2-foot)">Approach (2-foot)</option>
+            <option value="Approach (1-foot)">Approach (1-foot)</option>
+            <option value="Standing">Standing</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="jump-reach">Reach (in)</label>
+            <input id="jump-reach" type="number" step="0.5" min="70" max="120" value="100" required>
+          </div>
+          <div class="field">
+            <label for="jump-touch">Max Touch (in)</label>
+            <input id="jump-touch" type="number" step="0.5" min="80" max="160" required autofocus>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="jump-notes">Notes</label>
+          <input id="jump-notes" type="text">
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
