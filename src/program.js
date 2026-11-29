@@ -55,7 +55,7 @@ const DEFAULT_PROGRAM = {
           reps: '10 / side',
           restSec: 0,
           contacts: 0,
-          cues: 'Keep heel flat on the floor and gently drive knee over toes toward the wall.',
+          cues: 'SMOOTH & CONTROLLED: Keep heel flat on the floor and gently drive knee over toes toward the wall. No rushing — just open up ankle range.',
           link: 'https://www.youtube.com/results?search_query=knee+to+wall+ankle+mobility+drill'
         },
         {
@@ -66,7 +66,7 @@ const DEFAULT_PROGRAM = {
           reps: '5 / side',
           restSec: 0,
           contacts: 0,
-          cues: 'Deep lunge, drop inside elbow toward ankle, then rotate chest and reach up.',
+          cues: 'SMOOTH & CONTROLLED: Deep lunge, drop inside elbow toward ankle, then rotate chest and reach up. Hold 2s at the top.',
           link: 'https://www.youtube.com/results?search_query=worlds+greatest+stretch+form'
         },
         {
@@ -77,7 +77,7 @@ const DEFAULT_PROGRAM = {
           reps: '20m',
           restSec: 30,
           contacts: 0,
-          cues: 'Light rhythmic skips, pull toes up, stay tall and bouncy.',
+          cues: 'QUICK & RHYTHMIC (Warm-up): Light springy skips, pull toes up, stay tall and bouncy — wake up feet without going max effort.',
           link: 'https://www.youtube.com/results?search_query=a+skips+warmup+form+basketball'
         },
         {
@@ -88,7 +88,7 @@ const DEFAULT_PROGRAM = {
           reps: '12 reps',
           restSec: 60,
           contacts: 36,
-          cues: 'Bounce off balls of feet like a spring. Pull toes up in the air; minimal knee bend.',
+          cues: 'BOTH — QUICK & TALL (Stiff bounce): Minimal time on the ground AND pop up as tall as you can off the balls of your feet. Toes up mid-air, minimal knee bend. Keep reps sharp (10–15 quality reps > 40 tired ones).',
           link: 'https://www.youtube.com/results?search_query=pogo+hops+plyometrics+form+vertical+jump'
         },
         {
@@ -99,7 +99,7 @@ const DEFAULT_PROGRAM = {
           reps: '5 reps',
           restSec: 75,
           contacts: 15,
-          cues: 'Reach tall on tiptoes, snap fast into a quiet quarter-squat, hold 2s.',
+          cues: 'QUICK DROP, STICK QUIET: Reach tall on tiptoes, snap fast into a silent quarter-squat, hold 2s. Quality over reps (5–8 crisp reps) — trains braking force for a harder takeoff.',
           link: 'https://www.youtube.com/results?search_query=snap+downs+plyometric+landing+mechanics'
         },
         {
@@ -110,7 +110,7 @@ const DEFAULT_PROGRAM = {
           reps: '4 reps',
           restSec: 120,
           contacts: 16,
-          cues: 'Jump for max height, not max tuck. Step down one foot at a time.',
+          cues: 'TALL (100% Max Height): Jump for max head height, not max knee tuck. Reset fully between reps (4–5 max-intent jumps, full 2 min rest) and step down one foot at a time.',
           link: 'https://www.youtube.com/results?search_query=proper+box+jump+form+vertical+jump+step+down'
         },
         {
@@ -121,7 +121,7 @@ const DEFAULT_PROGRAM = {
           reps: '40s hold',
           restSec: 90,
           contacts: 0,
-          cues: 'Vertical shins, sit to ~70° knee angle. Bulletproofs patellar tendons.',
+          cues: 'CONTROLLED HOLD (Add DB/plate when comfy): Vertical shins, sit to ~70° knee angle. Quad burn is normal; sharp knee pain is not. Hold a dumbbell at your chest once 40s feels easy.',
           link: 'https://www.youtube.com/results?search_query=spanish+squat+isometric+patellar+tendon'
         },
         {
@@ -132,7 +132,7 @@ const DEFAULT_PROGRAM = {
           reps: '12 / side',
           restSec: 60,
           contacts: 0,
-          cues: 'Slight knee bend throughout to load the soleus.',
+          cues: 'CONTROLLED DOWN, FAST UP (Add DB when comfy): Keep knee slightly bent the whole time to load the soleus. Slow 2s down, fast drive up. Hold a dumbbell once 12–15 reps feel easy.',
           link: 'https://www.youtube.com/results?search_query=bent+knee+single+leg+calf+raise+soleus'
         }
       ]
@@ -152,7 +152,7 @@ const DEFAULT_PROGRAM = {
           reps: '6 / side',
           restSec: 0,
           contacts: 0,
-          cues: 'Hinge on one leg (hold wall for balance) and slowly open and close your hips.',
+          cues: 'SMOOTH & CONTROLLED: Hinge on one leg (hold wall for balance) and slowly open and close your hips to unlock hip rotation.',
           link: 'https://www.youtube.com/results?search_query=hip+airplanes+exercise+form'
         },
         {
@@ -163,7 +163,7 @@ const DEFAULT_PROGRAM = {
           reps: '12 reps',
           restSec: 30,
           contacts: 0,
-          cues: 'Drive through heels, squeeze glutes at the top for 1s without arching lower back.',
+          cues: 'CONTROLLED (Warm-up): Drive through heels, squeeze glutes hard at the top for 1s without arching lower back.',
           link: 'https://www.youtube.com/results?search_query=glute+bridge+proper+form+activation'
         },
         {
@@ -174,7 +174,7 @@ const DEFAULT_PROGRAM = {
           reps: '6 / side',
           restSec: 0,
           contacts: 0,
-          cues: 'Sit hips back into the working leg while keeping the opposite leg straight.',
+          cues: 'SMOOTH & CONTROLLED: Sit hips back into the working leg while keeping the opposite leg straight. Open up groin and hips.',
           link: 'https://www.youtube.com/results?search_query=bodyweight+lateral+lunge+warmup+form'
         },
         {
@@ -185,7 +185,7 @@ const DEFAULT_PROGRAM = {
           reps: '3 reps',
           restSec: 120,
           contacts: 12,
-          cues: 'Explode horizontally with full arm swing. Stick landing and reset.',
+          cues: 'MAX DISTANCE (100% Intent): Explode forward with full arm swing. Stick the landing, walk back, and reset fully — 3 max-effort reps beat sloppy high reps.',
           link: 'https://www.youtube.com/results?search_query=standing+broad+jump+technique+plyometrics'
         },
         {
@@ -196,7 +196,7 @@ const DEFAULT_PROGRAM = {
           reps: '6 / side',
           restSec: 90,
           contacts: 36,
-          cues: 'Push explosively side-to-side; stick each single-leg landing cleanly.',
+          cues: 'BOTH — FAR & QUICK (Explosive): Push hard side-to-side for distance; stick each single-leg landing cleanly for 1s before firing back.',
           link: 'https://www.youtube.com/results?search_query=lateral+skater+bounds+basketball+plyometrics'
         },
         {
@@ -207,7 +207,7 @@ const DEFAULT_PROGRAM = {
           reps: '6–8 / side',
           restSec: 90,
           contacts: 0,
-          cues: 'Lower slow (2–3s), drive up fast and explosive.',
+          cues: 'SLOW DOWN, FAST UP (Add dumbbells once comfy!): Lower 2–3s with control, then explode up fast. Holding dumbbells here is one of the fastest ways to raise your jump ceiling.',
           link: 'https://www.youtube.com/results?search_query=bulgarian+split+squat+vertical+jump+athletes'
         },
         {
@@ -218,7 +218,7 @@ const DEFAULT_PROGRAM = {
           reps: '8 / side',
           restSec: 75,
           contacts: 0,
-          cues: 'Hinge at hips with soft front knee; snap hips through at the top.',
+          cues: 'CONTROLLED DOWN, SNAP UP (Add dumbbell once comfy): Hinge at hips with soft front knee, then snap hips through fast at the top. Load with a dumbbell as soon as balance feels solid.',
           link: 'https://www.youtube.com/results?search_query=single+leg+romanian+deadlift+form+athletes'
         },
         {
@@ -229,7 +229,7 @@ const DEFAULT_PROGRAM = {
           reps: '20 reps',
           restSec: 45,
           contacts: 0,
-          cues: 'Back against wall, pull toes to shins with full squeeze.',
+          cues: 'CONTROLLED BURN (Bodyweight): Back against wall, pull toes to shins with full squeeze. Step feet further from the wall to make it harder — protects knees & shins.',
           link: 'https://www.youtube.com/results?search_query=wall+tibialis+raises+knees+over+toes'
         }
       ]
@@ -249,7 +249,7 @@ const DEFAULT_PROGRAM = {
           reps: '20m',
           restSec: 30,
           contacts: 0,
-          cues: 'Quick rhythmic skips with crisp arm swing to wake up your nervous system.',
+          cues: 'QUICK & CRISP (Warm-up): Fast rhythmic skips with sharp arm swing to wake up your nervous system before max jumps.',
           link: 'https://www.youtube.com/results?search_query=a+skips+warmup+form+basketball'
         },
         {
@@ -260,7 +260,7 @@ const DEFAULT_PROGRAM = {
           reps: '20m',
           restSec: 0,
           contacts: 0,
-          cues: 'Loose hips, quick feet crossing in front and behind.',
+          cues: 'QUICK & LOOSE (Warm-up): Loose hips, fast feet crossing in front and behind.',
           link: 'https://www.youtube.com/results?search_query=carioca+drill+basketball+warmup'
         },
         {
@@ -271,7 +271,7 @@ const DEFAULT_PROGRAM = {
           reps: '4 jumps',
           restSec: 60,
           contacts: 4,
-          cues: 'Smooth penultimate step at 60–75% effort to dial in timing before max jumps.',
+          cues: 'SMOOTH & RHYTHMIC (70%): Dial in a long, low penultimate step and upward arm swing. Save 100% effort for the next drill.',
           link: 'https://www.youtube.com/results?search_query=penultimate+step+two+foot+jump+technique+basketball'
         },
         {
@@ -282,7 +282,7 @@ const DEFAULT_PROGRAM = {
           reps: '2–3 jumps',
           restSec: 150,
           contacts: 15,
-          cues: '100% intent. Full 2.5 min rest — stop early if jump height drops.',
+          cues: 'TALL (100% Max Height + Add Ball): Full 2.5 min rest; stop early if height drops. Once grabbing rim comfortably (~Wk 4–5), do half your sets holding a basketball (or tennis/volleyball first) so you don\'t lose 3–5 cm with the ball.',
           link: 'https://www.youtube.com/results?search_query=penultimate+step+two+foot+jump+technique+basketball'
         },
         {
@@ -293,7 +293,7 @@ const DEFAULT_PROGRAM = {
           reps: '4 reps',
           restSec: 120,
           contacts: 12,
-          cues: 'Step off a LOW box and rebound upward as fast and high as possible.',
+          cues: 'BOTH — ULTRA-QUICK & TALL: Step off a LOW box, touch the floor like hot lava, and rebound as high as possible. Keep reps low (4 max-intent reps) and rest full 2 min.',
           link: 'https://www.youtube.com/results?search_query=depth+jump+vs+drop+jump+proper+form+box+height'
         },
         {
@@ -304,7 +304,7 @@ const DEFAULT_PROGRAM = {
           reps: '5 / side',
           restSec: 90,
           contacts: 30,
-          cues: 'Quick, springy rhythmic hops for 1-foot takeoff transfer.',
+          cues: 'BOTH — QUICK & SPRINGY: Fast ground contact with strong forward/upward pop. Builds 1-foot takeoff elasticity.',
           link: 'https://www.youtube.com/results?search_query=single+leg+hops+plyometrics+basketball'
         },
         {
@@ -315,7 +315,7 @@ const DEFAULT_PROGRAM = {
           reps: '6 total',
           restSec: 90,
           contacts: 18,
-          cues: 'Drive knees tall, switch mid-air, land quiet.',
+          cues: 'TALL & EXPLOSIVE (Bodyweight): Drive knees tall for max height, switch mid-air, land quiet. Keep reps crisp — stop if bounce fades.',
           link: 'https://www.youtube.com/results?search_query=split+squat+jumps+plyometrics+form'
         },
         {
@@ -326,7 +326,7 @@ const DEFAULT_PROGRAM = {
           reps: '10 reps',
           restSec: 60,
           contacts: 0,
-          cues: 'Brace core tight; no lower-back arch.',
+          cues: 'CONTROLLED (Bodyweight): Brace core tight with zero lower-back arch. Transfers force from legs through your torso on takeoff.',
           link: 'https://www.youtube.com/results?search_query=dead+bug+core+stability+athletes+vertical+jump'
         }
       ]
@@ -346,7 +346,7 @@ const DEFAULT_PROGRAM = {
           reps: '30s hold',
           restSec: 30,
           contacts: 0,
-          cues: 'Primes patellar tendons before playing so knees feel warm and pain-free.',
+          cues: 'CONTROLLED HOLD (Pre-game tendon primer): Primes patellar tendons before hooping so knees feel warm and pain-free.',
           link: 'https://www.youtube.com/results?search_query=isometric+wall+sit+patellar+tendon+warmup'
         },
         {
@@ -357,7 +357,7 @@ const DEFAULT_PROGRAM = {
           reps: '15 reps',
           restSec: 20,
           contacts: 0,
-          cues: 'Full range of motion, slow and controlled to warm up Achilles tendons.',
+          cues: 'SMOOTH & CONTROLLED (Warm-up): Full range of motion, slow and controlled to wake up Achilles tendons before running.',
           link: 'https://www.youtube.com/results?search_query=bodyweight+calf+raises+warmup+form'
         },
         {
@@ -368,7 +368,7 @@ const DEFAULT_PROGRAM = {
           reps: '45–75 min',
           restSec: 0,
           contacts: 80,
-          cues: 'Counts toward weekly load so you avoid overtraining.',
+          cues: 'PLAY SMART (Counts toward jump load): Full-court runs add real tendon stress — avoid stacking hard plyos the next day if legs feel heavy.',
           link: 'https://www.youtube.com/results?search_query=how+to+balance+plyometrics+and+pickup+basketball'
         }
       ]

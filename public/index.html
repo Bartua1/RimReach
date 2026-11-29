@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="RimReach">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>RimReach</title>
   <link rel="stylesheet" href="/styles.css">
@@ -43,13 +44,6 @@
         <div class="timer-top">
           <div class="timer-display">
             <output class="timer-clock" id="session-clock" aria-live="off">00:00</output>
-            <span class="timer-rest-inline" id="rest-inline" hidden>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>
-              <output id="rest-clock" aria-live="off">00:00</output>
-              <button type="button" class="icon-btn-xs" id="btn-stop-rest" aria-label="Stop rest timer">
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-              </button>
-            </span>
           </div>
 
           <div class="timer-controls">
@@ -74,6 +68,13 @@
           <button type="button" class="chip-btn" data-rest="90">90s</button>
           <button type="button" class="chip-btn" data-rest="120">2m</button>
           <button type="button" class="chip-btn" data-rest="150">2.5m</button>
+          <span class="timer-rest-inline" id="rest-inline" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>
+            <output id="rest-clock" aria-live="off">00:00</output>
+            <button type="button" class="icon-btn-xs" id="btn-stop-rest" aria-label="Stop rest timer">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </span>
         </div>
       </section>
 

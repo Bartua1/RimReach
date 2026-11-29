@@ -18,7 +18,9 @@
     edit: '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>',
     info: '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
     trash: '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>',
-    flame: '<svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2c.4 3.4-2.2 5.4-2.2 8.2 0 1.4 1 2.4 2.2 2.4 1.6 0 2.6-1.5 2.4-3.4 2.3 1.4 3.6 3.7 3.6 6.2A6 6 0 0 1 6 15.4C6 10.6 9.8 6.4 12 2z"/></svg>'
+    flame: '<svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2c.4 3.4-2.2 5.4-2.2 8.2 0 1.4 1 2.4 2.2 2.4 1.6 0 2.6-1.5 2.4-3.4 2.3 1.4 3.6 3.7 3.6 6.2A6 6 0 0 1 6 15.4C6 10.6 9.8 6.4 12 2z"/></svg>',
+    restClock: '<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>',
+    close: '<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
   };
 
   let appState = null;
@@ -26,13 +28,17 @@
   const expandedCues = new Set();
 
   let liveSession = loadLiveSession();
-  let restEndAt = null;
+  let restEndAt = liveSession.restEndAt && liveSession.restEndAt > Date.now() ? liveSession.restEndAt : null;
+  let restTarget = restEndAt ? (liveSession.restTarget || null) : null;
+  let restAudioCtx = null;
 
   function loadLiveSession() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createBlankLiveSession('day-a');
       const parsed = JSON.parse(raw);
+      const savedRestEndAt = Number(parsed.restEndAt) || null;
+      const hasActiveRest = Boolean(savedRestEndAt && savedRestEndAt > Date.now());
       return {
         workoutId: parsed.workoutId || 'day-a',
         running: Boolean(parsed.running),
@@ -41,7 +47,9 @@
         activeExerciseId: parsed.activeExerciseId || null,
         activeExerciseStartedAt: parsed.activeExerciseStartedAt || null,
         exerciseElapsedMs: parsed.exerciseElapsedMs || {},
-        completedSets: parsed.completedSets || {}
+        completedSets: parsed.completedSets || {},
+        restEndAt: hasActiveRest ? savedRestEndAt : null,
+        restTarget: hasActiveRest ? (parsed.restTarget || null) : null
       };
     } catch {
       return createBlankLiveSession('day-a');
@@ -57,7 +65,9 @@
       activeExerciseId: null,
       activeExerciseStartedAt: null,
       exerciseElapsedMs: {},
-      completedSets: {}
+      completedSets: {},
+      restEndAt: null,
+      restTarget: null
     };
   }
 
@@ -93,6 +103,14 @@
     return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   }
 
+  function toLocalDateKey(dateInput) {
+    const d = new Date(dateInput);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   function escapeHtml(str) {
     return String(str || '')
       .replaceAll('&', '&amp;')
@@ -109,22 +127,53 @@
     showToast._t = setTimeout(() => { region.innerHTML = ''; }, 2400);
   }
 
+  function unlockAudio() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!restAudioCtx || restAudioCtx.state === 'closed') {
+        restAudioCtx = new AudioCtx();
+      }
+      if (restAudioCtx.state === 'suspended') {
+        restAudioCtx.resume().catch(() => {});
+      }
+    } catch {}
+  }
+
   function playRestBeep() {
     try {
       if (navigator.vibrate) navigator.vibrate([180, 100, 180]);
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.35);
+      if (!restAudioCtx || restAudioCtx.state === 'closed') {
+        restAudioCtx = new AudioCtx();
+      }
+      const ctx = restAudioCtx;
+      const playChime = () => {
+        const now = ctx.currentTime;
+        const notes = [
+          { freq: 880, start: 0, dur: 0.24 },
+          { freq: 1174.66, start: 0.16, dur: 0.34 }
+        ];
+        notes.forEach(({ freq, start, dur }) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + start);
+          gain.gain.setValueAtTime(0.001, now + start);
+          gain.gain.linearRampToValueAtTime(0.24, now + start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + start);
+          osc.stop(now + start + dur + 0.02);
+        });
+      };
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(playChime).catch(() => {});
+      } else {
+        playChime();
+      }
     } catch {}
   }
 
@@ -208,19 +257,32 @@
     showToast('Reset');
   }
 
-  function startRestTimer(seconds) {
+  function startRestTimer(seconds, target = null) {
+    unlockAudio();
     restEndAt = Date.now() + seconds * 1000;
+    restTarget = target;
+    liveSession.restEndAt = restEndAt;
+    liveSession.restTarget = restTarget;
+    saveLiveSession();
     document.getElementById('rest-inline').hidden = false;
     document.querySelectorAll('[data-rest]').forEach(btn => {
       btn.classList.toggle('is-active', Number(btn.dataset.rest) === seconds);
     });
+    if (!target) {
+      document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
+    }
     updateTick();
   }
 
   function stopRestTimer() {
     restEndAt = null;
+    restTarget = null;
+    liveSession.restEndAt = null;
+    liveSession.restTarget = null;
+    saveLiveSession();
     document.getElementById('rest-inline').hidden = true;
     document.querySelectorAll('[data-rest]').forEach(btn => btn.classList.remove('is-active'));
+    document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
   }
 
   function updateTick() {
@@ -238,12 +300,15 @@
     if (restEndAt) {
       const remMs = restEndAt - Date.now();
       const restClock = document.getElementById('rest-clock');
+      const inlineClocks = document.querySelectorAll('[data-set-rest-clock]');
       if (remMs <= 0) {
         stopRestTimer();
         playRestBeep();
         showToast('Rest done — go!');
       } else {
-        restClock.textContent = formatDuration(Math.ceil(remMs / 1000));
+        const formatted = formatDuration(Math.ceil(remMs / 1000));
+        if (restClock) restClock.textContent = formatted;
+        inlineClocks.forEach(el => { el.textContent = formatted; });
       }
     }
   }
@@ -339,9 +404,29 @@
       const setButtons = Array.from({ length: ex.sets }, (_, idx) => {
         const setNum = idx + 1;
         const done = doneArr.includes(setNum);
+        const isRestingHere = Boolean(
+          restEndAt &&
+          restEndAt > Date.now() &&
+          restTarget &&
+          restTarget.exerciseId === ex.id &&
+          restTarget.setNum === setNum
+        );
+        const remSec = isRestingHere ? Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000)) : 0;
+        const restPill = isRestingHere
+          ? `<span class="set-rest-pill" data-set-rest-pill>
+              <span class="set-rest-time">
+                ${ICONS.restClock}
+                <output class="set-rest-clock" data-set-rest-clock aria-live="off">${formatDuration(remSec)}</output>
+              </span>
+              <button type="button" class="set-rest-cancel" data-cancel-rest aria-label="Cancel rest timer" title="Cancel rest">
+                ${ICONS.close}
+                <span>Skip</span>
+              </button>
+            </span>`
+          : '';
         return `<button type="button" class="set-btn ${done ? 'is-done' : ''}" data-toggle-set="${escapeHtml(ex.id)}" data-set-num="${setNum}" data-rest-sec="${ex.restSec}" aria-pressed="${done}" aria-label="Set ${setNum} of ${escapeHtml(ex.name)}">
           ${setNum}
-        </button>`;
+        </button>${restPill}`;
       }).join('');
 
       return `<li class="exercise-row ${isComplete ? 'is-complete' : ''} ${isTiming ? 'is-timing' : ''}">
@@ -409,14 +494,14 @@
     const chartEl = document.getElementById('volume-chart');
     const dayTotals = [];
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setHours(12, 0, 0, 0);
 
     for (let i = 13; i >= 0; i--) {
       const d = new Date(today.getTime() - i * 86400000);
-      const key = d.toISOString().slice(0, 10);
+      const key = toLocalDateKey(d);
       const mins = Math.round(
         sessions
-          .filter(s => s.completedAt.slice(0, 10) === key)
+          .filter(s => toLocalDateKey(s.completedAt) === key)
           .reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60
       );
       dayTotals.push({
@@ -428,10 +513,11 @@
 
     const maxMins = Math.max(60, ...dayTotals.map(d => d.mins));
     chartEl.innerHTML = dayTotals.map(d => {
-      const pct = d.mins > 0 ? Math.max(10, Math.round((d.mins / maxMins) * 100)) : 4;
+      const barPx = d.mins > 0 ? Math.max(10, Math.round((d.mins / maxMins) * 76)) : 4;
       const cls = d.mins > 65 ? 'is-long' : d.mins > 0 ? 'has-work' : '';
       return `<div class="bar-col" title="${escapeHtml(d.dateTitle)}">
-        <div class="bar-fill ${cls}" style="block-size:${pct}%"></div>
+        ${d.mins > 0 ? `<span class="bar-val">${d.mins}</span>` : ''}
+        <div class="bar-fill ${cls}" style="block-size:${barPx}px"></div>
         <span class="bar-day">${escapeHtml(d.label)}</span>
       </div>`;
     }).join('');
@@ -625,6 +711,13 @@
     });
 
     document.getElementById('exercise-list').addEventListener('click', e => {
+      const cancelRestBtn = e.target.closest('[data-cancel-rest]');
+      if (cancelRestBtn) {
+        stopRestTimer();
+        showToast('Rest cancelled');
+        return;
+      }
+
       const setBtn = e.target.closest('[data-toggle-set]');
       if (setBtn) {
         const exId = setBtn.dataset.toggleSet;
@@ -634,6 +727,9 @@
         const idx = arr.indexOf(setNum);
         if (idx >= 0) {
           arr.splice(idx, 1);
+          if (restTarget && restTarget.exerciseId === exId && restTarget.setNum === setNum) {
+            stopRestTimer();
+          }
         } else {
           arr.push(setNum);
           if (!liveSession.running) {
@@ -641,7 +737,9 @@
             liveSession.running = true;
             liveSession.startedAt = Date.now();
           }
-          if (restSec > 0) startRestTimer(restSec);
+          if (restSec > 0) {
+            startRestTimer(restSec, { exerciseId: exId, setNum });
+          }
         }
         liveSession.completedSets[exId] = arr;
         saveLiveSession();
@@ -853,7 +951,11 @@
   document.addEventListener('DOMContentLoaded', async () => {
     initDialogFallbacks();
     bindEvents();
-    setInterval(updateTick, 500);
+    if (restEndAt && restEndAt > Date.now()) {
+      document.getElementById('rest-inline').hidden = false;
+      updateTick();
+    }
+    setInterval(updateTick, 250);
     try {
       await refreshState();
     } catch {
