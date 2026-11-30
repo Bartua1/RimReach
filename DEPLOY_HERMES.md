@@ -1,11 +1,11 @@
-# Hermes Agent Setup Instructions — RimReach (`plyometrics-basket-trainer`)
+# Hermes Agent Setup Instructions — RimReach
 
-The repository `plyometrics-basket-trainer` has already been cloned on this server. It is a **zero-dependency Node.js** web app (no `npm install` or build step required; uses Node 18+ built-in modules and persists data to `data/training-data.json`).
+The repository `RimReach` has already been cloned on this server. It is a **zero-dependency Node.js** web app (no `npm install` or build step required; uses Node 18+ built-in modules and persists data to `data/training-data.json`).
 
 Please complete the following setup steps:
 
 ## 1. Check Prerequisites
-- Locate the cloned `plyometrics-basket-trainer` directory.
+- Locate the cloned `RimReach` directory.
 - Verify Node.js 18+ is installed (`node -v`) and note the absolute binary path (`which node`).
 
 ## 2. Pick a Dedicated Available Port (Not `3000`)
@@ -31,7 +31,7 @@ Wants=network-online.target tailscaled.service
 [Service]
 Type=simple
 User=<your-linux-user>
-WorkingDirectory=/path/to/plyometrics-basket-trainer
+WorkingDirectory=/path/to/RimReach
 Environment=HOST=<tailscale-ip>
 Environment=PORT=<chosen-port>
 ExecStart=/usr/bin/node server.js

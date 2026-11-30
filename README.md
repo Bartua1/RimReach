@@ -40,7 +40,7 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/path/to/plyometrics-basket-trainer
+WorkingDirectory=/path/to/RimReach
 Environment=HOST=0.0.0.0
 Environment=PORT=3000
 ExecStart=/usr/bin/node server.js
