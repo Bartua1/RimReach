@@ -1,7 +1,15 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'rimreach_active_session_v1';
+  const STORAGE_KEY_PREFIX = 'rimreach_active_session_v1';
+  let clerkInstance = null;
+  let currentUserId = null;
+  let userButtonMounted = false;
+  let signInMounted = false;
+
+  function getStorageKey() {
+    return currentUserId ? `${STORAGE_KEY_PREFIX}_${currentUserId}` : STORAGE_KEY_PREFIX;
+  }
 
   const EFFORT_META = {
     soft: { label: 'Soft', cls: 'effort-soft' },
@@ -9,6 +17,26 @@
     high: { label: 'High', cls: 'effort-high' },
     max: { label: 'Max Effort', cls: 'effort-max' }
   };
+
+  const EQUIPMENT_CATEGORY_LABELS = {
+    load: 'Load',
+    band: 'Band',
+    surface: 'Surface',
+    court: 'Court',
+    other: 'Other'
+  };
+
+  function computeWeightSteps(config) {
+    if (!config || !Number.isFinite(Number(config.baseKg))) return [];
+    const base = Math.max(0, Number(config.baseKg));
+    const plate = Math.max(0, Number(config.plateKg) || 0);
+    const count = Math.max(0, Math.round(Number(config.plateCount) || 0));
+    const steps = [];
+    for (let i = 0; i <= count; i++) {
+      steps.push(Number((base + i * plate).toFixed(2)));
+    }
+    return [...new Set(steps)];
+  }
 
   const ICONS = {
     play: '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
@@ -34,7 +62,7 @@
 
   function loadLiveSession() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(getStorageKey());
       if (!raw) return createBlankLiveSession('day-a');
       const parsed = JSON.parse(raw);
       const savedRestEndAt = Number(parsed.restEndAt) || null;
@@ -73,7 +101,7 @@
 
   function saveLiveSession() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(liveSession));
+      localStorage.setItem(getStorageKey(), JSON.stringify(liveSession));
     } catch {}
   }
 
@@ -178,9 +206,16 @@
   }
 
   async function api(url, options = {}) {
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (clerkInstance && clerkInstance.session) {
+      const token = await clerkInstance.session.getToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    }
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options
+      ...options,
+      headers
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Request failed');
@@ -322,6 +357,7 @@
     renderLoadView();
     renderPlanView();
     renderJumpView();
+    renderProfileView();
   }
 
   function renderHeaderLoad() {
@@ -616,6 +652,75 @@
     }
   }
 
+  function renderProfileView() {
+    const equipment = Array.isArray(appState.equipment) ? appState.equipment : [];
+    const ownedCount = equipment.filter(e => e.owned).length;
+    const summaryEl = document.getElementById('equipment-summary');
+    if (summaryEl) {
+      summaryEl.textContent = `${ownedCount}/${equipment.length} owned`;
+    }
+
+    const listEl = document.getElementById('equipment-list');
+    if (listEl) {
+      if (equipment.length === 0) {
+        listEl.innerHTML = `<li class="equipment-row"><p class="empty-state">No equipment configured yet.</p></li>`;
+      } else {
+        listEl.innerHTML = equipment.map(item => {
+          const catLabel = EQUIPMENT_CATEGORY_LABELS[item.category] || 'Other';
+          const steps = computeWeightSteps(item.config);
+          const weightsHtml = steps.length > 0
+            ? `<div class="equipment-weights" aria-label="Available weights">
+                ${steps.map(kg => `<span class="weight-chip">${kg} kg</span>`).join('')}
+              </div>`
+            : '';
+          const modelBadge = item.config?.label
+            ? `<span class="equipment-badge ${item.owned ? 'is-owned' : ''}">${escapeHtml(item.config.label)}</span>`
+            : '';
+          return `<li class="equipment-row ${item.owned ? 'is-owned' : 'is-unowned'}">
+            <div class="equipment-main">
+              <div class="equipment-title-line">
+                <span class="equipment-name">${escapeHtml(item.name)}</span>
+                ${modelBadge}
+                <span class="equipment-badge">${escapeHtml(catLabel)}</span>
+              </div>
+              ${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}
+              ${weightsHtml}
+            </div>
+            <div class="equipment-controls">
+              <button type="button" class="icon-btn" data-edit-equipment="${escapeHtml(item.id)}" aria-label="Edit ${escapeHtml(item.name)}" title="Edit">
+                ${ICONS.edit}
+              </button>
+              ${item.custom ? `<button type="button" class="icon-btn" data-delete-equipment="${escapeHtml(item.id)}" aria-label="Delete ${escapeHtml(item.name)}" title="Delete">${ICONS.trash}</button>` : ''}
+              <label class="switch" title="${item.owned ? 'Owned' : 'Not owned'}">
+                <input type="checkbox" role="switch" data-toggle-equipment="${escapeHtml(item.id)}" ${item.owned ? 'checked' : ''} aria-label="Have ${escapeHtml(item.name)}">
+              </label>
+            </div>
+          </li>`;
+        }).join('');
+      }
+    }
+
+    const profile = appState.athleteProfile || {};
+    const heightIn = profile.heightInches || 76;
+    const reachIn = profile.standingReachInches || 100;
+    const rimIn = profile.rimHeightInches || 120;
+    const targetSessions = profile.targetSessionsPerWeek || 3;
+
+    const heightInput = document.getElementById('profile-height');
+    if (heightInput && document.activeElement !== heightInput) heightInput.value = heightIn;
+    const reachInput = document.getElementById('profile-reach');
+    if (reachInput && document.activeElement !== reachInput) reachInput.value = reachIn;
+    const rimInput = document.getElementById('profile-rim');
+    if (rimInput && document.activeElement !== rimInput) rimInput.value = rimIn;
+    const sessionsInput = document.getElementById('profile-sessions');
+    if (sessionsInput && document.activeElement !== sessionsInput) sessionsInput.value = targetSessions;
+
+    const previewEl = document.getElementById('profile-cm-preview');
+    if (previewEl) {
+      previewEl.textContent = `${Math.round(heightIn * 2.54)} cm · Reach ${Math.round(reachIn * 2.54)} cm`;
+    }
+  }
+
   function switchView(view) {
     document.querySelectorAll('[data-panel]').forEach(panel => {
       panel.hidden = panel.dataset.panel !== view;
@@ -626,7 +731,13 @@
       if (active) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
-    const titles = { train: 'Train | RimReach', load: 'Load | RimReach', plan: 'Plan | RimReach', jump: 'Jump | RimReach' };
+    const titles = {
+      train: 'Train | RimReach',
+      load: 'Load | RimReach',
+      plan: 'Plan | RimReach',
+      jump: 'Jump | RimReach',
+      profile: 'Profile | RimReach'
+    };
     document.title = titles[view] || 'RimReach';
   }
 
@@ -681,6 +792,49 @@
     document.getElementById('edit-ex-cues').value = ex.cues || '';
 
     document.getElementById('dialog-edit-exercise').showModal();
+  }
+
+  function updateEquipmentWeightsPreview() {
+    const hasWeights = document.getElementById('eq-has-weights').checked;
+    const fieldsBox = document.getElementById('eq-weight-fields');
+    fieldsBox.hidden = !hasWeights;
+    if (!hasWeights) return;
+
+    const baseKg = Number(document.getElementById('eq-base-kg').value);
+    const plateKg = Number(document.getElementById('eq-plate-kg').value);
+    const plateCount = Number(document.getElementById('eq-plate-count').value);
+    const steps = computeWeightSteps({ baseKg, plateKg, plateCount });
+    const previewEl = document.getElementById('eq-weights-preview');
+    previewEl.textContent = steps.length > 0
+      ? `Steps: ${steps.map(kg => `${kg} kg`).join(' · ')}`
+      : '';
+  }
+
+  function openEquipmentDialog(equipmentId = null) {
+    const dialog = document.getElementById('dialog-equipment');
+    const titleEl = document.getElementById('eq-dialog-title');
+    const submitBtn = document.getElementById('eq-submit-btn');
+    const item = equipmentId
+      ? (appState.equipment || []).find(e => e.id === equipmentId)
+      : null;
+
+    document.getElementById('eq-id').value = item ? item.id : '';
+    document.getElementById('eq-name').value = item ? item.name : '';
+    document.getElementById('eq-category').value = item ? (item.category || 'other') : 'load';
+    document.getElementById('eq-notes').value = item ? (item.notes || '') : '';
+
+    const hasWeights = Boolean(item && item.config);
+    document.getElementById('eq-has-weights').checked = hasWeights;
+    document.getElementById('eq-config-label').value = item?.config?.label || '';
+    document.getElementById('eq-base-kg').value = item?.config?.baseKg ?? 6;
+    document.getElementById('eq-plate-kg').value = item?.config?.plateKg ?? 1;
+    document.getElementById('eq-plate-count').value = item?.config?.plateCount ?? 4;
+
+    titleEl.textContent = item ? 'Edit Equipment' : 'Add Equipment';
+    submitBtn.textContent = item ? 'Save' : 'Add';
+
+    updateEquipmentWeightsPreview();
+    dialog.showModal();
   }
 
   function bindEvents() {
@@ -946,20 +1100,258 @@
         showToast(err.message);
       }
     });
+
+    document.getElementById('btn-open-add-equipment').addEventListener('click', () => {
+      openEquipmentDialog(null);
+    });
+
+    document.getElementById('eq-has-weights').addEventListener('change', updateEquipmentWeightsPreview);
+    ['eq-base-kg', 'eq-plate-kg', 'eq-plate-count'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateEquipmentWeightsPreview);
+    });
+
+    document.getElementById('equipment-list').addEventListener('change', async e => {
+      const toggle = e.target.closest('[data-toggle-equipment]');
+      if (!toggle) return;
+      const id = toggle.dataset.toggleEquipment;
+      const owned = toggle.checked;
+      try {
+        appState = await api(`/api/equipment/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ owned })
+        });
+        renderProfileView();
+      } catch (err) {
+        toggle.checked = !owned;
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('equipment-list').addEventListener('click', async e => {
+      const editBtn = e.target.closest('[data-edit-equipment]');
+      if (editBtn) {
+        openEquipmentDialog(editBtn.dataset.editEquipment);
+        return;
+      }
+      const delBtn = e.target.closest('[data-delete-equipment]');
+      if (delBtn) {
+        try {
+          appState = await api(`/api/equipment/${encodeURIComponent(delBtn.dataset.deleteEquipment)}`, {
+            method: 'DELETE'
+          });
+          renderProfileView();
+          showToast('Removed');
+        } catch (err) {
+          showToast(err.message);
+        }
+      }
+    });
+
+    const eqDialog = document.getElementById('dialog-equipment');
+    eqDialog.addEventListener('close', async () => {
+      const action = eqDialog.returnValue;
+      eqDialog.returnValue = '';
+      if (action !== 'save') return;
+
+      const id = document.getElementById('eq-id').value;
+      const hasWeights = document.getElementById('eq-has-weights').checked;
+      const payload = {
+        name: document.getElementById('eq-name').value.trim(),
+        category: document.getElementById('eq-category').value,
+        notes: document.getElementById('eq-notes').value.trim(),
+        config: hasWeights
+          ? {
+              label: document.getElementById('eq-config-label').value.trim(),
+              baseKg: Number(document.getElementById('eq-base-kg').value),
+              plateKg: Number(document.getElementById('eq-plate-kg').value),
+              plateCount: Number(document.getElementById('eq-plate-count').value)
+            }
+          : null
+      };
+
+      try {
+        if (id) {
+          appState = await api(`/api/equipment/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+          });
+          showToast('Saved');
+        } else {
+          appState = await api('/api/equipment', {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, owned: true })
+          });
+          showToast('Equipment added');
+        }
+        renderProfileView();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('form-athlete-profile').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        appState = await api('/api/settings', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            heightInches: Number(document.getElementById('profile-height').value),
+            standingReachInches: Number(document.getElementById('profile-reach').value),
+            rimHeightInches: Number(document.getElementById('profile-rim').value),
+            targetSessionsPerWeek: Number(document.getElementById('profile-sessions').value)
+          })
+        });
+        renderAll();
+        showToast('Measurements saved');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  function parseClerkFrontendApi(publishableKey) {
+    if (!publishableKey || !publishableKey.startsWith('pk_')) return null;
+    const parts = publishableKey.split('_');
+    if (parts.length < 3) return null;
+    try {
+      return atob(parts[2]).replace(/\$$/, '');
+    } catch {
+      return null;
+    }
+  }
+
+  function loadClerkScript(publishableKey) {
+    return new Promise((resolve, reject) => {
+      if (window.Clerk) return resolve(window.Clerk);
+      const fapi = parseClerkFrontendApi(publishableKey);
+      if (!fapi) return reject(new Error('Invalid Clerk publishable key'));
+      const script = document.createElement('script');
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.dataset.clerkPublishableKey = publishableKey;
+      script.src = `https://${fapi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`;
+      script.onload = () => resolve(window.Clerk);
+      script.onerror = () => reject(new Error('Failed to load Clerk authentication'));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function syncAuthUi() {
+    const shell = document.querySelector('.app-shell');
+    const authGate = document.getElementById('auth-gate');
+    const appContent = document.getElementById('app-content');
+    const headerAuthSlot = document.getElementById('header-auth-slot');
+    const signInMount = document.getElementById('clerk-auth-mount');
+
+    const user = clerkInstance && clerkInstance.user;
+    if (user) {
+      const userChanged = currentUserId !== user.id;
+      currentUserId = user.id;
+
+      if (signInMounted && signInMount) {
+        try { clerkInstance.unmountSignIn(signInMount); } catch {}
+        signInMounted = false;
+      }
+
+      shell.classList.remove('is-signed-out');
+      authGate.hidden = true;
+      appContent.hidden = false;
+
+      if (!userButtonMounted) {
+        headerAuthSlot.innerHTML = '<div id="clerk-user-button"></div>';
+        const userBtnEl = document.getElementById('clerk-user-button');
+        clerkInstance.mountUserButton(userBtnEl);
+        userButtonMounted = true;
+      }
+
+      if (userChanged || !appState) {
+        liveSession = loadLiveSession();
+        restEndAt = liveSession.restEndAt && liveSession.restEndAt > Date.now() ? liveSession.restEndAt : null;
+        restTarget = restEndAt ? (liveSession.restTarget || null) : null;
+        document.getElementById('rest-inline').hidden = !(restEndAt && restEndAt > Date.now());
+        try {
+          await refreshState();
+        } catch (err) {
+          showToast(err.message || 'Could not load training data');
+        }
+      }
+      return;
+    }
+
+    // Signed out
+    currentUserId = null;
+    appState = null;
+
+    if (userButtonMounted) {
+      const userBtnEl = document.getElementById('clerk-user-button');
+      if (userBtnEl) {
+        try { clerkInstance.unmountUserButton(userBtnEl); } catch {}
+      }
+      userButtonMounted = false;
+    }
+
+    shell.classList.add('is-signed-out');
+    appContent.hidden = true;
+    authGate.hidden = false;
+
+    headerAuthSlot.innerHTML = `
+      <button type="button" class="btn btn-ghost auth-btn" id="btn-header-signin">Sign in</button>
+      <button type="button" class="btn btn-primary auth-btn" id="btn-header-signup">Sign up</button>
+    `;
+    document.getElementById('btn-header-signin').addEventListener('click', () => {
+      clerkInstance.openSignIn();
+    });
+    document.getElementById('btn-header-signup').addEventListener('click', () => {
+      clerkInstance.openSignUp();
+    });
+
+    if (!signInMounted && signInMount) {
+      signInMount.innerHTML = '';
+      clerkInstance.mountSignIn(signInMount);
+      signInMounted = true;
+    }
+  }
+
+  async function initAuth() {
+    const shell = document.querySelector('.app-shell');
+    const authGate = document.getElementById('auth-gate');
+    const signInMount = document.getElementById('clerk-auth-mount');
+
+    shell.classList.add('is-signed-out');
+
+    const configRes = await fetch('/api/config');
+    const config = await configRes.json().catch(() => ({}));
+    if (!config.publishableKey) {
+      authGate.hidden = false;
+      signInMount.innerHTML = '<p class="meta-inline">Clerk publishable key is not configured on the server.</p>';
+      return;
+    }
+
+    clerkInstance = await loadClerkScript(config.publishableKey);
+    await clerkInstance.load();
+
+    let lastHandledUserId = undefined;
+    const handleAuthChange = async () => {
+      const nextId = clerkInstance.user ? clerkInstance.user.id : null;
+      if (nextId === lastHandledUserId) return;
+      lastHandledUserId = nextId;
+      await syncAuthUi();
+    };
+
+    await handleAuthChange();
+    clerkInstance.addListener(() => {
+      handleAuthChange();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
     initDialogFallbacks();
     bindEvents();
-    if (restEndAt && restEndAt > Date.now()) {
-      document.getElementById('rest-inline').hidden = false;
-      updateTick();
-    }
     setInterval(updateTick, 250);
     try {
-      await refreshState();
-    } catch {
-      showToast('Server offline');
+      await initAuth();
+    } catch (err) {
+      showToast(err.message || 'Server offline');
     }
   });
 })();

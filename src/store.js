@@ -4,24 +4,53 @@ const crypto = require('node:crypto');
 const { DEFAULT_PROGRAM } = require('./program');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
-const DATA_FILE = path.join(DATA_DIR, 'training-data.json');
+const LEGACY_DATA_FILE = path.join(DATA_DIR, 'training-data.json');
+const USERS_DIR = path.join(DATA_DIR, 'users');
+const LEGACY_OWNER_EMAIL = (process.env.LEGACY_OWNER_EMAIL || 'gonzalo.bartual.fernandez2@gmail.com').trim().toLowerCase();
 
-function ensureDataFile() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function getUserDataFile(user) {
+  const rawId = typeof user === 'string' ? user : user?.userId;
+  const safeId = String(rawId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (!safeId) {
+    throw new Error('Authenticated userId is required');
   }
-  if (!fs.existsSync(DATA_FILE)) {
-    const initial = {
-      currentPhaseId: 'phase-1',
-      athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile },
-      workouts: structuredClone(DEFAULT_PROGRAM.workouts),
-      sessions: [],
-      jumpTests: []
-    };
-    writeDataAtomic(initial);
+  return path.join(USERS_DIR, `${safeId}.json`);
+}
+
+function isLegacyOwner(user) {
+  if (!user || typeof user === 'string') return false;
+  const emails = [];
+  if (typeof user.email === 'string') emails.push(user.email);
+  if (Array.isArray(user.emails)) emails.push(...user.emails);
+  return emails.some(e => typeof e === 'string' && e.trim().toLowerCase() === LEGACY_OWNER_EMAIL);
+}
+
+function createInitialData() {
+  return {
+    currentPhaseId: 'phase-1',
+    athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile },
+    equipment: structuredClone(DEFAULT_PROGRAM.equipment),
+    workouts: structuredClone(DEFAULT_PROGRAM.workouts),
+    sessions: [],
+    jumpTests: []
+  };
+}
+
+function ensureDataFile(user) {
+  if (!fs.existsSync(USERS_DIR)) {
+    fs.mkdirSync(USERS_DIR, { recursive: true });
+  }
+  const userFile = getUserDataFile(user);
+  if (!fs.existsSync(userFile)) {
+    if (isLegacyOwner(user) && fs.existsSync(LEGACY_DATA_FILE)) {
+      fs.copyFileSync(LEGACY_DATA_FILE, userFile);
+      return readData(user);
+    }
+    const initial = createInitialData();
+    writeDataAtomic(user, initial);
     return initial;
   }
-  return readData();
+  return readData(user);
 }
 
 function backfillEfforts(workouts) {
@@ -41,32 +70,95 @@ function backfillEfforts(workouts) {
   return workouts;
 }
 
-function readData() {
+const VALID_EQUIPMENT_CATEGORIES = ['load', 'band', 'surface', 'court', 'other'];
+
+function sanitizeEquipmentConfig(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const baseKg = Number(raw.baseKg);
+  const plateKg = Number(raw.plateKg);
+  const plateCount = Number(raw.plateCount);
+  if (!Number.isFinite(baseKg) || baseKg < 0) return null;
+  return {
+    label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 80) : '',
+    baseKg: Math.min(100, Math.max(0, Number(baseKg.toFixed(2)))),
+    plateKg: Number.isFinite(plateKg) ? Math.min(50, Math.max(0, Number(plateKg.toFixed(2)))) : 0,
+    plateCount: Number.isFinite(plateCount) ? Math.min(30, Math.max(0, Math.round(plateCount))) : 0
+  };
+}
+
+function backfillEquipment(savedEquipment) {
+  if (!Array.isArray(savedEquipment) || savedEquipment.length === 0) {
+    return structuredClone(DEFAULT_PROGRAM.equipment);
+  }
+  const byId = new Map();
+  for (const item of savedEquipment) {
+    if (item && typeof item.id === 'string') {
+      byId.set(item.id, item);
+    }
+  }
+  const merged = [];
+  for (const def of DEFAULT_PROGRAM.equipment) {
+    const existing = byId.get(def.id);
+    if (existing) {
+      merged.push({
+        ...structuredClone(def),
+        ...existing,
+        id: def.id,
+        custom: false,
+        owned: Boolean(existing.owned),
+        config: existing.config !== undefined ? sanitizeEquipmentConfig(existing.config) : structuredClone(def.config)
+      });
+      byId.delete(def.id);
+    } else {
+      merged.push(structuredClone(def));
+    }
+  }
+  for (const extra of byId.values()) {
+    merged.push({
+      id: String(extra.id),
+      name: String(extra.name || 'Equipment').trim().slice(0, 80),
+      category: VALID_EQUIPMENT_CATEGORIES.includes(extra.category) ? extra.category : 'other',
+      owned: Boolean(extra.owned),
+      custom: true,
+      config: sanitizeEquipmentConfig(extra.config),
+      notes: String(extra.notes || '').trim().slice(0, 200)
+    });
+  }
+  return merged;
+}
+
+function readData(user) {
+  const userFile = getUserDataFile(user);
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    const raw = fs.readFileSync(userFile, 'utf8');
     const parsed = JSON.parse(raw);
     const workouts = Array.isArray(parsed.workouts) && parsed.workouts.length > 0
       ? backfillEfforts(parsed.workouts)
       : structuredClone(DEFAULT_PROGRAM.workouts);
+    const equipment = backfillEquipment(parsed.equipment);
     return {
       currentPhaseId: parsed.currentPhaseId || 'phase-1',
       athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile, ...(parsed.athleteProfile || {}) },
+      equipment,
       workouts,
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       jumpTests: Array.isArray(parsed.jumpTests) ? parsed.jumpTests : []
     };
   } catch {
-    return ensureDataFile();
+    const initial = createInitialData();
+    writeDataAtomic(user, initial);
+    return initial;
   }
 }
 
-function writeDataAtomic(data) {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function writeDataAtomic(user, data) {
+  if (!fs.existsSync(USERS_DIR)) {
+    fs.mkdirSync(USERS_DIR, { recursive: true });
   }
-  const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
+  const userFile = getUserDataFile(user);
+  const tmpFile = `${userFile}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
   fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmpFile, DATA_FILE);
+  fs.renameSync(tmpFile, userFile);
 }
 
 function computeTrainingLoad(data) {
@@ -218,8 +310,8 @@ function computeTrainingLoad(data) {
   };
 }
 
-function getFullState() {
-  const data = ensureDataFile();
+function getFullState(user) {
+  const data = ensureDataFile(user);
   return {
     ...data,
     phases: DEFAULT_PROGRAM.phases,
@@ -227,8 +319,8 @@ function getFullState() {
   };
 }
 
-function addSession(payload) {
-  const data = ensureDataFile();
+function addSession(user, payload) {
+  const data = ensureDataFile(user);
   const workout = data.workouts.find(w => w.id === payload.workoutId);
   const durationSeconds = Math.max(60, Math.round(Number(payload.durationSeconds) || 0));
 
@@ -262,22 +354,22 @@ function addSession(payload) {
   };
 
   data.sessions.unshift(session);
-  writeDataAtomic(data);
-  return { session, state: getFullState() };
+  writeDataAtomic(user, data);
+  return { session, state: getFullState(user) };
 }
 
-function deleteSession(id) {
-  const data = ensureDataFile();
+function deleteSession(user, id) {
+  const data = ensureDataFile(user);
   const before = data.sessions.length;
   data.sessions = data.sessions.filter(s => s.id !== id);
   if (data.sessions.length !== before) {
-    writeDataAtomic(data);
+    writeDataAtomic(user, data);
   }
-  return getFullState();
+  return getFullState(user);
 }
 
-function updateExercise(workoutId, exerciseId, patch) {
-  const data = ensureDataFile();
+function updateExercise(user, workoutId, exerciseId, patch) {
+  const data = ensureDataFile(user);
   const workout = data.workouts.find(w => w.id === workoutId);
   if (!workout) return null;
   const exercise = workout.exercises.find(e => e.id === exerciseId);
@@ -308,12 +400,12 @@ function updateExercise(workoutId, exerciseId, patch) {
     exercise.cues = patch.cues.trim().slice(0, 400);
   }
 
-  writeDataAtomic(data);
-  return getFullState();
+  writeDataAtomic(user, data);
+  return getFullState(user);
 }
 
-function addExercise(workoutId, payload) {
-  const data = ensureDataFile();
+function addExercise(user, workoutId, payload) {
+  const data = ensureDataFile(user);
   const workout = data.workouts.find(w => w.id === workoutId);
   if (!workout) return null;
 
@@ -334,12 +426,12 @@ function addExercise(workoutId, payload) {
   };
 
   workout.exercises.push(exercise);
-  writeDataAtomic(data);
-  return getFullState();
+  writeDataAtomic(user, data);
+  return getFullState(user);
 }
 
-function addJumpTest(payload) {
-  const data = ensureDataFile();
+function addJumpTest(user, payload) {
+  const data = ensureDataFile(user);
   const standingReachInches = Number(payload.standingReachInches) || data.athleteProfile.standingReachInches || 100;
   const maxTouchInches = Number(payload.maxTouchInches);
   if (!Number.isFinite(maxTouchInches) || maxTouchInches <= standingReachInches) {
@@ -357,19 +449,19 @@ function addJumpTest(payload) {
   };
   data.athleteProfile.standingReachInches = standingReachInches;
   data.jumpTests.unshift(test);
-  writeDataAtomic(data);
-  return getFullState();
+  writeDataAtomic(user, data);
+  return getFullState(user);
 }
 
-function deleteJumpTest(id) {
-  const data = ensureDataFile();
+function deleteJumpTest(user, id) {
+  const data = ensureDataFile(user);
   data.jumpTests = data.jumpTests.filter(t => t.id !== id);
-  writeDataAtomic(data);
-  return getFullState();
+  writeDataAtomic(user, data);
+  return getFullState(user);
 }
 
-function updateSettings(patch) {
-  const data = ensureDataFile();
+function updateSettings(user, patch) {
+  const data = ensureDataFile(user);
   if (typeof patch.currentPhaseId === 'string') {
     data.currentPhaseId = patch.currentPhaseId;
   }
@@ -379,8 +471,83 @@ function updateSettings(patch) {
       data.athleteProfile.standingReachInches = val;
     }
   }
-  writeDataAtomic(data);
-  return getFullState();
+  if (patch.heightInches !== undefined) {
+    const val = Number(patch.heightInches);
+    if (Number.isFinite(val) && val >= 55 && val <= 90) {
+      data.athleteProfile.heightInches = val;
+    }
+  }
+  if (patch.rimHeightInches !== undefined) {
+    const val = Number(patch.rimHeightInches);
+    if (Number.isFinite(val) && val >= 96 && val <= 132) {
+      data.athleteProfile.rimHeightInches = val;
+    }
+  }
+  if (patch.targetSessionsPerWeek !== undefined) {
+    const val = Math.round(Number(patch.targetSessionsPerWeek));
+    if (Number.isFinite(val) && val >= 1 && val <= 5) {
+      data.athleteProfile.targetSessionsPerWeek = val;
+    }
+  }
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
+function addEquipment(user, payload) {
+  const data = ensureDataFile(user);
+  const name = String(payload.name || '').trim().slice(0, 80);
+  if (!name) {
+    throw new Error('Equipment name is required');
+  }
+  const item = {
+    id: `eq-${crypto.randomBytes(4).toString('hex')}`,
+    name,
+    category: VALID_EQUIPMENT_CATEGORIES.includes(payload.category) ? payload.category : 'other',
+    owned: payload.owned !== undefined ? Boolean(payload.owned) : true,
+    custom: true,
+    config: sanitizeEquipmentConfig(payload.config),
+    notes: String(payload.notes || '').trim().slice(0, 200)
+  };
+  data.equipment.push(item);
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
+function updateEquipment(user, equipmentId, patch) {
+  const data = ensureDataFile(user);
+  const item = data.equipment.find(e => e.id === equipmentId);
+  if (!item) return null;
+
+  if (patch.owned !== undefined) {
+    item.owned = Boolean(patch.owned);
+  }
+  if (typeof patch.name === 'string' && patch.name.trim()) {
+    item.name = patch.name.trim().slice(0, 80);
+  }
+  if (VALID_EQUIPMENT_CATEGORIES.includes(patch.category)) {
+    item.category = patch.category;
+  }
+  if (typeof patch.notes === 'string') {
+    item.notes = patch.notes.trim().slice(0, 200);
+  }
+  if (patch.config !== undefined) {
+    item.config = patch.config === null ? null : sanitizeEquipmentConfig(patch.config);
+  }
+
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
+function deleteEquipment(user, equipmentId) {
+  const data = ensureDataFile(user);
+  const target = data.equipment.find(e => e.id === equipmentId);
+  if (!target) return null;
+  if (!target.custom) {
+    throw new Error('Built-in equipment cannot be deleted; toggle it off instead.');
+  }
+  data.equipment = data.equipment.filter(e => e.id !== equipmentId);
+  writeDataAtomic(user, data);
+  return getFullState(user);
 }
 
 module.exports = {
@@ -391,5 +558,8 @@ module.exports = {
   addExercise,
   addJumpTest,
   deleteJumpTest,
-  updateSettings
+  updateSettings,
+  addEquipment,
+  updateEquipment,
+  deleteEquipment
 };

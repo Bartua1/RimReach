@@ -33,12 +33,26 @@
         <button type="button" class="nav-btn" data-view="load">Load</button>
         <button type="button" class="nav-btn" data-view="plan">Plan</button>
         <button type="button" class="nav-btn" data-view="jump">Jump</button>
+        <button type="button" class="nav-btn" data-view="profile">Profile</button>
       </nav>
 
-      <div id="header-load-slot"></div>
+      <div class="header-right">
+        <div id="header-load-slot"></div>
+        <div id="header-auth-slot" class="header-auth-slot"></div>
+      </div>
     </header>
 
     <main class="app-main">
+      <!-- Auth Gate (shown when signed out or initializing) -->
+      <section class="auth-gate" id="auth-gate" aria-label="Sign in" hidden>
+        <div class="auth-gate-header">
+          <h1 class="auth-gate-title">Sign in to RimReach</h1>
+          <p class="auth-gate-subtitle">Track your plyometrics, vertical jump progress, and training load.</p>
+        </div>
+        <div class="auth-gate-mount" id="clerk-auth-mount"></div>
+      </section>
+
+      <div id="app-content" hidden>
       <!-- Compact Top Timer Bar -->
       <section class="timer-bar" id="timer-strip" aria-label="Workout timer">
         <div class="timer-top">
@@ -183,6 +197,57 @@
           <div id="jump-history-list"></div>
         </div>
       </section>
+
+      <!-- VIEW: PROFILE & EQUIPMENT -->
+      <section class="view-panel" id="view-profile" data-panel="profile" hidden>
+        <div class="section-bar">
+          <div class="section-title-group">
+            <h2>Equipment</h2>
+            <span class="meta-inline" id="equipment-summary"></span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-open-add-equipment">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span>Add</span>
+          </button>
+        </div>
+
+        <p class="profile-hint">Toggle what you have available. Exercises will use this gear for load progression and cues.</p>
+
+        <ul class="equipment-list" id="equipment-list"></ul>
+
+        <div class="flat-block">
+          <div class="block-head">
+            <h2>Athlete Measurements</h2>
+            <span class="meta-inline" id="profile-cm-preview"></span>
+          </div>
+          <form class="profile-form" id="form-athlete-profile">
+            <div class="field-row">
+              <div class="field">
+                <label for="profile-height">Height (in)</label>
+                <input id="profile-height" type="number" step="0.5" min="55" max="90" required>
+              </div>
+              <div class="field">
+                <label for="profile-reach">Standing Reach (in)</label>
+                <input id="profile-reach" type="number" step="0.5" min="70" max="120" required>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="profile-rim">Rim Height (in)</label>
+                <input id="profile-rim" type="number" step="0.5" min="96" max="132" required>
+              </div>
+              <div class="field">
+                <label for="profile-sessions">Target Plyo Days / wk</label>
+                <input id="profile-sessions" type="number" min="1" max="5" required>
+              </div>
+            </div>
+            <div class="profile-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Save Measurements</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      </div>
     </main>
 
     <!-- Bottom Mobile Navigation -->
@@ -202,6 +267,10 @@
       <button type="button" class="mobile-nav-btn" data-view="jump">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
         <span>Jump</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="profile">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <span>Profile</span>
       </button>
     </nav>
   </div>
@@ -415,6 +484,74 @@
       <div class="dialog-actions">
         <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
         <button type="submit" value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: Add / Edit Equipment -->
+  <dialog id="dialog-equipment" closedby="any" aria-labelledby="eq-dialog-title">
+    <form method="dialog" class="dialog-form" id="form-equipment">
+      <div class="dialog-head">
+        <h1 id="eq-dialog-title">Add Equipment</h1>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
+      </div>
+
+      <div class="dialog-body">
+        <input type="hidden" id="eq-id">
+
+        <div class="field-row">
+          <div class="field">
+            <label for="eq-name">Name</label>
+            <input id="eq-name" type="text" placeholder="e.g. Resistance Band" required autofocus>
+          </div>
+          <div class="field">
+            <label for="eq-category">Category</label>
+            <select id="eq-category">
+              <option value="load">Load / Weights</option>
+              <option value="band">Bands</option>
+              <option value="surface">Box / Surface</option>
+              <option value="court">Court / Ball</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="eq-notes">Notes</label>
+          <input id="eq-notes" type="text" placeholder="e.g. Medium + heavy bands">
+        </div>
+
+        <label class="checkbox-inline" for="eq-has-weights">
+          <input id="eq-has-weights" type="checkbox">
+          <span>Configurable weight plates (kg)</span>
+        </label>
+
+        <div class="weight-config-box" id="eq-weight-fields" hidden>
+          <div class="field">
+            <label for="eq-config-label">Model / Label</label>
+            <input id="eq-config-label" type="text" placeholder="e.g. Domyos 6–10 kg">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="eq-base-kg">Base (kg)</label>
+              <input id="eq-base-kg" type="number" step="0.5" min="0" max="100" value="6">
+            </div>
+            <div class="field">
+              <label for="eq-plate-kg">Plate (kg)</label>
+              <input id="eq-plate-kg" type="number" step="0.5" min="0" max="50" value="1">
+            </div>
+            <div class="field">
+              <label for="eq-plate-count">Plates</label>
+              <input id="eq-plate-count" type="number" step="1" min="0" max="30" value="4">
+            </div>
+          </div>
+          <div class="meta-inline" id="eq-weights-preview"></div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary" id="eq-submit-btn">Save</button>
       </div>
     </form>
   </dialog>

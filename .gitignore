@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # Local training log persistence
 data/
+
+# Production guidelines
+production_guidelines.md
