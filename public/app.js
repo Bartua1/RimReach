@@ -619,10 +619,8 @@
     liveSession.restEndAt = restEndAt;
     liveSession.restTarget = restTarget;
     saveLiveSession();
-    document.getElementById('rest-inline').hidden = false;
-    document.querySelectorAll('[data-rest]').forEach(btn => {
-      btn.classList.toggle('is-active', Number(btn.dataset.rest) === seconds);
-    });
+    const restInline = document.getElementById('rest-inline');
+    if (restInline) restInline.hidden = false;
     if (!target) {
       document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
     }
@@ -636,16 +634,23 @@
     liveSession.restEndAt = null;
     liveSession.restTarget = null;
     saveLiveSession();
-    document.getElementById('rest-inline').hidden = true;
-    document.querySelectorAll('[data-rest]').forEach(btn => btn.classList.remove('is-active'));
+    const restInline = document.getElementById('rest-inline');
+    if (restInline) restInline.hidden = true;
     document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
     updateTimerStripVisibility();
   }
 
+  function renderSessionClock(clockEl, elapsedSec) {
+    if (!clockEl) return;
+    const formatted = formatDuration(elapsedSec);
+    if (clockEl.dataset.rendered === formatted) return;
+    clockEl.dataset.rendered = formatted;
+    clockEl.innerHTML = formatted.replaceAll(':', '<span class="timer-colon">:</span>');
+  }
+
   function updateTick() {
     const elapsedSec = Math.floor(getSessionElapsedMs() / 1000);
-    const clockEl = document.getElementById('session-clock');
-    if (clockEl) clockEl.textContent = formatDuration(elapsedSec);
+    renderSessionClock(document.getElementById('session-clock'), elapsedSec);
 
     if (liveSession.activeExerciseId) {
       const badge = document.querySelector(`[data-ex-timer="${CSS.escape(liveSession.activeExerciseId)}"]`);
@@ -697,9 +702,10 @@
     const toggleBtn = document.getElementById('btn-toggle-timer');
     const finishBtn = document.getElementById('btn-finish-session');
     const resetBtn = document.getElementById('btn-reset-timer');
+    const secondaryWrap = document.getElementById('timer-secondary-actions');
 
     const elapsedSec = Math.floor(getSessionElapsedMs() / 1000);
-    document.getElementById('session-clock').textContent = formatDuration(elapsedSec);
+    renderSessionClock(document.getElementById('session-clock'), elapsedSec);
 
     strip.classList.toggle('is-running', liveSession.running);
     if (liveSession.running) {
@@ -713,9 +719,13 @@
       toggleBtn.setAttribute('aria-label', 'Start workout');
     }
 
-    const hasProgress = elapsedSec > 0 || Object.values(liveSession.completedSets).some(arr => arr.length > 0);
-    finishBtn.hidden = !hasProgress;
-    resetBtn.hidden = !hasProgress;
+    const hasProgress = liveSession.running || elapsedSec > 0 || Object.values(liveSession.completedSets).some(arr => arr.length > 0);
+    strip.classList.toggle('has-progress', hasProgress);
+    if (secondaryWrap) {
+      secondaryWrap.setAttribute('aria-hidden', String(!hasProgress));
+    }
+    if (finishBtn) finishBtn.tabIndex = hasProgress ? 0 : -1;
+    if (resetBtn) resetBtn.tabIndex = hasProgress ? 0 : -1;
     updateTimerStripVisibility();
   }
 
@@ -2365,10 +2375,8 @@
     document.getElementById('btn-finish-session').addEventListener('click', () => openFinishDialog(selectedWorkoutId));
     document.getElementById('btn-quick-log-pickup').addEventListener('click', () => openFinishDialog('day-pickup'));
 
-    document.querySelectorAll('[data-rest]').forEach(btn => {
-      btn.addEventListener('click', () => startRestTimer(Number(btn.dataset.rest)));
-    });
-    document.getElementById('btn-stop-rest').addEventListener('click', stopRestTimer);
+    const stopRestBtn = document.getElementById('btn-stop-rest');
+    if (stopRestBtn) stopRestBtn.addEventListener('click', stopRestTimer);
 
     const restGoOverlay = document.getElementById('rest-go-overlay');
     if (restGoOverlay) {

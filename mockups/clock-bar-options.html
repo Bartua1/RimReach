@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RimReach — Top Clock Bar Explorations</title>
+  <style>
+    :root {
+      --bg-page: #FFFFFF;
+      --bg-canvas: #F3F5F8;
+      --bg-subtle: #F4F6F9;
+      --bg-timer: #FFF8F4;
+      --border-subtle: #E6EAF0;
+      --border-strong: #CBD3DF;
+
+      --ink-primary: #141B29;
+      --ink-secondary: #4D596B;
+      --ink-muted: #768296;
+
+      --accent-court: #D94F18;
+      --accent-court-hover: #BD4110;
+      --accent-court-soft: #FFF0E8;
+
+      --status-optimal: #0E7C55;
+      --status-optimal-bg: #E8F7F1;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Page Shell */
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.25rem;
+      margin-bottom: 1.75rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .page-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.45rem, 3vw, 1.9rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin: 0 0 0.25rem;
+    }
+
+    .page-subtitle {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--ink-secondary);
+      max-width: 58ch;
+    }
+
+    /* Global State Controls */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .control-group {
+      display: inline-flex;
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.38rem 0.78rem;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .ctrl-btn:hover { color: var(--ink-primary); }
+
+    .ctrl-btn.is-active {
+      background: var(--ink-primary);
+      color: #FFFFFF;
+    }
+
+    .ctrl-toggle {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: #FFFFFF;
+      color: var(--ink-secondary);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.44rem 0.85rem;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: all 160ms ease;
+    }
+
+    .ctrl-toggle:hover {
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .ctrl-toggle.is-active {
+      background: var(--accent-court-soft);
+      border-color: rgba(217, 79, 24, 0.4);
+      color: var(--accent-court);
+    }
+
+    /* Grid of Options */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .options-grid.is-wide {
+      grid-template-columns: 1fr;
+      max-width: 740px;
+      margin-inline: auto;
+    }
+
+    .option-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: 0 2px 12px rgba(20, 27, 41, 0.04);
+    }
+
+    .option-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .option-name {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .option-tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+      padding: 0.18rem 0.55rem;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .option-desc {
+      margin: -0.55rem 0 0;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+
+    /* Realistic RimReach Phone Frame */
+    .app-preview {
+      background: var(--bg-page);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    /* Realistic Context Below Clock Bar (Day A/B/C + Court + Heading) */
+    .ctx-selector {
+      display: flex;
+      gap: 0.45rem;
+      opacity: 0.88;
+      pointer-events: none;
+    }
+
+    .ctx-plyo {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 3px;
+    }
+
+    .ctx-seg {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      text-align: center;
+      padding: 0.42rem 0.25rem;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.28rem;
+    }
+
+    .ctx-seg.is-selected {
+      background: #FFFFFF;
+      color: var(--ink-primary);
+      box-shadow: 0 1px 3px rgba(20, 27, 41, 0.08);
+    }
+
+    .ctx-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-court);
+    }
+
+    .ctx-court {
+      padding: 0 0.7rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .ctx-heading-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 0.1rem;
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .ctx-h1 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .ctx-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin-left: 0.45rem;
+      font-weight: 500;
+    }
+
+    /* Shared micro elements */
+    .tabular { font-variant-numeric: tabular-nums; }
+    [hidden] { display: none !important; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    @keyframes colonBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.35; }
+    }
+
+    @keyframes barShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+
+    /* =====================================================================
+       OPTION 1: COURT SCOREBOARD (Dark Slate Arena Strip)
+       ===================================================================== */
+    .opt1-bar {
+      background: #141B29;
+      color: #FFFFFF;
+      border-radius: 14px;
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      box-shadow: 0 6px 18px rgba(20, 27, 41, 0.14);
+      transition: box-shadow 220ms ease;
+    }
+
+    .opt1-bar.is-running {
+      box-shadow: 0 6px 20px rgba(217, 79, 24, 0.22);
+    }
+
+    .opt1-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .opt1-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #475569;
+      flex-shrink: 0;
+      transition: background-color 200ms ease;
+    }
+
+    .opt1-bar.is-running .opt1-indicator {
+      background: #FF6B2C;
+      box-shadow: 0 0 0 4px rgba(255, 107, 44, 0.22);
+      animation: pulseDot 1.4s ease-in-out infinite;
+    }
+
+    .opt1-bar.is-paused .opt1-indicator {
+      background: #F59E0B;
+    }
+
+    .opt1-clock {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: #FFFFFF;
+    }
+
+    .opt1-clock .sec-dim {
+      color: #94A3B8;
+      font-weight: 600;
+    }
+
+    .opt1-bar.is-running .opt1-clock .sec-dim {
+      color: #CBD5E1;
+    }
+
+    .opt1-rest {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      background: rgba(255, 107, 44, 0.18);
+      border: 1px solid rgba(255, 107, 44, 0.42);
+      color: #FFB088;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.22rem 0.48rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .opt1-rest-x {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      display: inline-flex;
+      cursor: pointer;
+      opacity: 0.8;
+    }
+
+    .opt1-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.38rem;
+      flex-shrink: 0;
+    }
+
+    .opt1-primary {
+      appearance: none;
+      border: 0;
+      background: var(--accent-court);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 0.48rem 0.9rem;
+      min-height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .opt1-primary:hover { background: var(--accent-court-hover); }
+
+    .opt1-bar.is-running .opt1-primary {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+    }
+
+    .opt1-bar.is-running .opt1-primary:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .opt1-icon {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: #CBD5E1;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .opt1-icon:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #FFFFFF;
+    }
+
+    .opt1-icon.is-ok {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #34D399;
+    }
+
+    /* =====================================================================
+       OPTION 2: FLOATING CRYSTAL CAPSULE (Mirrors Bottom Nav Pill)
+       ===================================================================== */
+    .opt2-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .opt2-bar {
+      width: 100%;
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.36rem 0.42rem 0.36rem 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      box-shadow:
+        0 4px 16px rgba(20, 27, 41, 0.06),
+        0 1px 2px rgba(20, 27, 41, 0.04);
+      transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+    }
+
+    .opt2-bar.is-running {
+      border-color: rgba(217, 79, 24, 0.38);
+      background: #FFFDFB;
+      box-shadow:
+        0 4px 18px rgba(217, 79, 24, 0.12),
+        0 1px 2px rgba(20, 27, 41, 0.04);
+    }
+
+    .opt2-left {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .opt2-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .opt2-bar.is-running .opt2-dot {
+      background: var(--accent-court);
+      animation: pulseDot 1.3s ease-in-out infinite;
+    }
+
+    .opt2-bar.is-paused .opt2-dot {
+      background: #D97706;
+    }
+
+    .opt2-clock {
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      color: var(--ink-primary);
+    }
+
+    .opt2-rest {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: var(--accent-court-soft);
+      color: var(--accent-court);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.22rem 0.52rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .opt2-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .opt2-circle {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .opt2-circle:hover {
+      background: #E8ECF2;
+      color: var(--ink-primary);
+    }
+
+    .opt2-circle.is-ok {
+      background: var(--status-optimal-bg);
+      border-color: rgba(14, 124, 85, 0.25);
+      color: var(--status-optimal);
+    }
+
+    .opt2-primary {
+      appearance: none;
+      border: 0;
+      background: var(--accent-court);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      height: 36px;
+      padding: 0 0.95rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .opt2-primary:hover { background: var(--accent-court-hover); }
+
+    .opt2-bar.is-running .opt2-primary {
+      background: var(--ink-primary);
+    }
+
+    /* =====================================================================
+       OPTION 3: BORDERLESS EDITORIAL HEADER (Zero Card Clutter + Live Rail)
+       ===================================================================== */
+    .opt3-bar {
+      position: relative;
+      padding: 0.2rem 0.15rem 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1.5px solid var(--border-subtle);
+    }
+
+    .opt3-rail {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1.5px;
+      height: 2px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+
+    .opt3-bar.is-running .opt3-rail {
+      opacity: 1;
+      background: rgba(217, 79, 24, 0.16);
+    }
+
+    .opt3-rail::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 38%;
+      background: linear-gradient(90deg, transparent, var(--accent-court), transparent);
+      animation: barShimmer 2.4s linear infinite;
+    }
+
+    .opt3-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.18rem;
+    }
+
+    .opt3-clock-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .opt3-clock {
+      font-family: var(--font-display);
+      font-size: 2.05rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.95;
+      color: var(--ink-primary);
+    }
+
+    .opt3-colon {
+      display: inline-block;
+      color: var(--ink-muted);
+      margin-inline: 0.01em;
+    }
+
+    .opt3-bar.is-running .opt3-colon {
+      color: var(--accent-court);
+      animation: colonBlink 1s steps(1) infinite;
+    }
+
+    .opt3-status {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .opt3-bar.is-running .opt3-status {
+      color: var(--accent-court);
+    }
+
+    .opt3-rest {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: var(--accent-court-soft);
+      border: 1px solid rgba(217, 79, 24, 0.25);
+      color: var(--accent-court);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.18rem 0.48rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .opt3-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.38rem;
+    }
+
+    .opt3-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: #FFFFFF;
+      color: var(--ink-secondary);
+      height: 38px;
+      padding: 0 0.85rem;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+    }
+
+    .opt3-btn.is-primary {
+      border-color: var(--accent-court);
+      background: var(--accent-court);
+      color: #FFFFFF;
+    }
+
+    .opt3-btn.is-primary:hover { background: var(--accent-court-hover); }
+
+    .opt3-bar.is-running .opt3-btn.is-primary {
+      background: var(--accent-court-soft);
+      border-color: rgba(217, 79, 24, 0.35);
+      color: var(--accent-court);
+    }
+
+    .opt3-icon {
+      width: 38px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .opt3-icon.is-ok {
+      background: var(--status-optimal-bg);
+      border-color: rgba(14, 124, 85, 0.28);
+      color: var(--status-optimal);
+    }
+
+    /* =====================================================================
+       OPTION 4: LIVE CHRONOMETER RING (60s Sweep + Session Progress)
+       ===================================================================== */
+    .opt4-bar {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 0.65rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      transition: background-color 200ms ease, border-color 200ms ease;
+    }
+
+    .opt4-bar.is-running {
+      background: var(--bg-timer);
+      border-color: rgba(217, 79, 24, 0.3);
+    }
+
+    .opt4-left {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .opt4-dial {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .opt4-dial svg {
+      transform: rotate(-90deg);
+      width: 44px;
+      height: 44px;
+    }
+
+    .opt4-dial-track {
+      fill: #FFFFFF;
+      stroke: var(--border-subtle);
+      stroke-width: 3.2;
+    }
+
+    .opt4-dial-progress {
+      fill: none;
+      stroke: var(--accent-court);
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      stroke-dasharray: 113.1;
+      stroke-dashoffset: 113.1;
+      transition: stroke-dashoffset 320ms linear;
+    }
+
+    .opt4-dial-btn {
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      border: 0;
+      background: transparent;
+      color: var(--accent-court);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .opt4-bar:not(.is-running) .opt4-dial-btn {
+      color: var(--ink-primary);
+    }
+
+    .opt4-readout {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+    }
+
+    .opt4-clock-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .opt4-clock {
+      font-family: var(--font-display);
+      font-size: 1.48rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .opt4-sub {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .opt4-rest {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.22rem;
+      background: #FFFFFF;
+      border: 1px solid rgba(217, 79, 24, 0.28);
+      color: var(--accent-court);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .opt4-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .opt4-action {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: #FFFFFF;
+      color: var(--ink-secondary);
+      height: 36px;
+      padding: 0 0.72rem;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+    }
+
+    .opt4-action.is-start {
+      background: var(--accent-court);
+      border-color: var(--accent-court);
+      color: #FFFFFF;
+    }
+
+    .opt4-action.is-ok {
+      background: var(--status-optimal-bg);
+      border-color: rgba(14, 124, 85, 0.28);
+      color: var(--status-optimal);
+    }
+
+    .opt4-action.is-icon {
+      width: 36px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* =====================================================================
+       OPTION 5: PRECISION SPLIT-TILE DIGITAL (Tactile Sports Instrument)
+       ===================================================================== */
+    .opt5-bar {
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      border-radius: 15px;
+      padding: 0.62rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      transition: border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .opt5-bar.is-running {
+      background: linear-gradient(180deg, #FFFDFB 0%, #FFF7F2 100%);
+      border-color: rgba(217, 79, 24, 0.34);
+    }
+
+    .opt5-left {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .opt5-tiles {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+    }
+
+    .opt5-tile {
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--ink-primary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 0.42rem 0.52rem;
+      min-width: 2.55rem;
+      text-align: center;
+      box-shadow: inset 0 -1px 0 rgba(20, 27, 41, 0.04);
+    }
+
+    .opt5-bar.is-running .opt5-tile {
+      background: #FFFFFF;
+      border-color: rgba(217, 79, 24, 0.22);
+    }
+
+    .opt5-sep {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--ink-muted);
+      padding-bottom: 2px;
+    }
+
+    .opt5-bar.is-running .opt5-sep {
+      color: var(--accent-court);
+      animation: colonBlink 1s steps(1) infinite;
+    }
+
+    .opt5-rest {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.24rem;
+      background: var(--accent-court);
+      color: #FFFFFF;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.24rem 0.52rem;
+      border-radius: 8px;
+    }
+
+    .opt5-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .opt5-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      height: 38px;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.34rem;
+      cursor: pointer;
+    }
+
+    .opt5-btn.is-primary {
+      background: var(--accent-court);
+      border-color: var(--accent-court);
+      color: #FFFFFF;
+    }
+
+    .opt5-btn.is-primary:hover { background: var(--accent-court-hover); }
+
+    .opt5-btn.is-icon {
+      width: 38px;
+      padding: 0;
+      justify-content: center;
+      background: #FFFFFF;
+    }
+
+    .opt5-btn.is-ok {
+      background: var(--status-optimal-bg);
+      border-color: rgba(14, 124, 85, 0.28);
+      color: var(--status-optimal);
+    }
+
+    @media (max-width: 480px) {
+      .options-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">RimReach — Top Clock Bar Options</h1>
+        <p class="page-subtitle">5 cleaner ways to show the workout clock now that the 60s / 90s / 2m / 2.5m preset buttons are removed. Click Start, Pause, Finish, or toggle states below to test each one live.</p>
+      </div>
+
+      <div class="controls-bar">
+        <div class="control-group" role="group" aria-label="Preview state">
+          <button type="button" class="ctrl-btn" data-global-state="idle">Idle (00:00)</button>
+          <button type="button" class="ctrl-btn is-active" data-global-state="running">Running</button>
+          <button type="button" class="ctrl-btn" data-global-state="paused">Paused</button>
+        </div>
+
+        <button type="button" class="ctrl-toggle" id="toggle-rest-demo" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>
+          <span>Simulate Set Rest</span>
+        </button>
+
+        <div class="control-group" role="group" aria-label="Preview width">
+          <button type="button" class="ctrl-btn is-active" data-layout="grid">Mobile Cards</button>
+          <button type="button" class="ctrl-btn" data-layout="wide">Desktop Width</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="options-grid" id="options-grid">
+
+      <!-- OPTION 1 -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">1. Court Scoreboard</h2>
+          <span class="option-tag">High contrast · Arena feel</span>
+        </div>
+        <p class="option-desc">Dark slate scoreboard strip with a live court-orange pulse dot and instant floor-distance legibility against the light workout sheet.</p>
+
+        <div class="app-preview">
+          <section class="opt1-bar is-running" data-clock-demo="1">
+            <div class="opt1-left">
+              <span class="opt1-indicator" aria-hidden="true"></span>
+              <output class="opt1-clock tabular" data-clock-split>14<span class="sec-dim">:32</span></output>
+              <span class="opt1-rest tabular" data-rest-badge hidden>
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2 1.5"></path></svg>
+                <span data-rest-val>01:18</span>
+                <button type="button" class="opt1-rest-x" data-clear-rest aria-label="Stop rest">×</button>
+              </span>
+            </div>
+            <div class="opt1-controls">
+              <button type="button" class="opt1-primary" data-action="toggle"></button>
+              <button type="button" class="opt1-icon is-ok" data-action="finish" title="Finish &amp; Save" aria-label="Finish and save">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </button>
+              <button type="button" class="opt1-icon" data-action="reset" title="Reset" aria-label="Reset timer">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+              </button>
+            </div>
+          </section>
+
+          <div class="ctx-selector" aria-hidden="true">
+            <div class="ctx-plyo">
+              <div class="ctx-seg is-selected">Day A <span class="ctx-dot"></span></div>
+              <div class="ctx-seg">Day B</div>
+              <div class="ctx-seg">Day C</div>
+            </div>
+            <div class="ctx-court">Court</div>
+          </div>
+          <div class="ctx-heading-row" aria-hidden="true">
+            <div><span class="ctx-h1">Day A</span><span class="ctx-sub">Two-Foot Elasticity · 40m</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 2 -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">2. Floating Crystal Capsule</h2>
+          <span class="option-tag">Minimal · Matches bottom nav</span>
+        </div>
+        <p class="option-desc">A sleek full-pill capsule with whisper-soft elevation and circular icon controls, mirroring RimReach's floating bottom navigation bar.</p>
+
+        <div class="app-preview">
+          <div class="opt2-wrap">
+            <section class="opt2-bar is-running" data-clock-demo="2">
+              <div class="opt2-left">
+                <span class="opt2-dot" aria-hidden="true"></span>
+                <output class="opt2-clock tabular" data-clock-plain>14:32</output>
+                <span class="opt2-rest tabular" data-rest-badge hidden>
+                  <span data-rest-val>01:18</span>
+                  <button type="button" class="opt1-rest-x" data-clear-rest aria-label="Stop rest">×</button>
+                </span>
+              </div>
+              <div class="opt2-controls">
+                <button type="button" class="opt2-primary" data-action="toggle"></button>
+                <button type="button" class="opt2-circle is-ok" data-action="finish" title="Finish &amp; Save" aria-label="Finish and save">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+                <button type="button" class="opt2-circle" data-action="reset" title="Reset" aria-label="Reset timer">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div class="ctx-selector" aria-hidden="true">
+            <div class="ctx-plyo">
+              <div class="ctx-seg is-selected">Day A <span class="ctx-dot"></span></div>
+              <div class="ctx-seg">Day B</div>
+              <div class="ctx-seg">Day C</div>
+            </div>
+            <div class="ctx-court">Court</div>
+          </div>
+          <div class="ctx-heading-row" aria-hidden="true">
+            <div><span class="ctx-h1">Day A</span><span class="ctx-sub">Two-Foot Elasticity · 40m</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 3 -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">3. Borderless Live Header</h2>
+          <span class="option-tag">Zero box · Typography-led</span>
+        </div>
+        <p class="option-desc">Drops the enclosing card altogether. Bold display digits sit flush above an animated court-orange live rail, saving space and cutting visual weight.</p>
+
+        <div class="app-preview">
+          <section class="opt3-bar is-running" data-clock-demo="3">
+            <div class="opt3-left">
+              <div class="opt3-clock-row">
+                <output class="opt3-clock tabular" data-clock-colon>14<span class="opt3-colon">:</span>32</output>
+                <span class="opt3-rest tabular" data-rest-badge hidden>
+                  Rest <span data-rest-val>01:18</span>
+                  <button type="button" class="opt1-rest-x" data-clear-rest aria-label="Stop rest">×</button>
+                </span>
+              </div>
+              <span class="opt3-status" data-status-text>Live session · Day A</span>
+            </div>
+            <div class="opt3-controls">
+              <button type="button" class="opt3-btn is-primary" data-action="toggle"></button>
+              <button type="button" class="opt3-btn opt3-icon is-ok" data-action="finish" title="Finish &amp; Save" aria-label="Finish and save">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </button>
+              <button type="button" class="opt3-btn opt3-icon" data-action="reset" title="Reset" aria-label="Reset timer">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+              </button>
+            </div>
+            <div class="opt3-rail" aria-hidden="true"></div>
+          </section>
+
+          <div class="ctx-selector" aria-hidden="true">
+            <div class="ctx-plyo">
+              <div class="ctx-seg is-selected">Day A <span class="ctx-dot"></span></div>
+              <div class="ctx-seg">Day B</div>
+              <div class="ctx-seg">Day C</div>
+            </div>
+            <div class="ctx-court">Court</div>
+          </div>
+          <div class="ctx-heading-row" aria-hidden="true">
+            <div><span class="ctx-h1">Day A</span><span class="ctx-sub">Two-Foot Elasticity · 40m</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 4 -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">4. Live Chronometer Dial</h2>
+          <span class="option-tag">60s sweep ring · Interactive dial</span>
+        </div>
+        <p class="option-desc">A live 60-second SVG progress ring wraps the play/pause trigger on the left so you can feel time moving peripherally, paired with a compact set counter.</p>
+
+        <div class="app-preview">
+          <section class="opt4-bar is-running" data-clock-demo="4">
+            <div class="opt4-left">
+              <div class="opt4-dial">
+                <svg viewBox="0 0 44 44" aria-hidden="true">
+                  <circle class="opt4-dial-track" cx="22" cy="22" r="18"></circle>
+                  <circle class="opt4-dial-progress" cx="22" cy="22" r="18" data-ring-circle></circle>
+                </svg>
+                <button type="button" class="opt4-dial-btn" data-action="toggle-icon" aria-label="Start or pause"></button>
+              </div>
+              <div class="opt4-readout">
+                <div class="opt4-clock-row">
+                  <output class="opt4-clock tabular" data-clock-plain>14:32</output>
+                  <span class="opt4-rest tabular" data-rest-badge hidden>
+                    <span data-rest-val>01:18</span>
+                    <button type="button" class="opt1-rest-x" data-clear-rest aria-label="Stop rest">×</button>
+                  </span>
+                </div>
+                <span class="opt4-sub" data-status-sub>Running · 4 / 12 sets</span>
+              </div>
+            </div>
+            <div class="opt4-controls">
+              <button type="button" class="opt4-action is-ok" data-action="finish">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Finish</span>
+              </button>
+              <button type="button" class="opt4-action is-icon" data-action="reset" title="Reset" aria-label="Reset timer">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+              </button>
+            </div>
+          </section>
+
+          <div class="ctx-selector" aria-hidden="true">
+            <div class="ctx-plyo">
+              <div class="ctx-seg is-selected">Day A <span class="ctx-dot"></span></div>
+              <div class="ctx-seg">Day B</div>
+              <div class="ctx-seg">Day C</div>
+            </div>
+            <div class="ctx-court">Court</div>
+          </div>
+          <div class="ctx-heading-row" aria-hidden="true">
+            <div><span class="ctx-h1">Day A</span><span class="ctx-sub">Two-Foot Elasticity · 40m</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 5 -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">5. Split-Tile Chronometer</h2>
+          <span class="option-tag">Tactile · Precision instrument</span>
+        </div>
+        <p class="option-desc">Minutes and seconds sit in crisp recessed digit tiles with a warm court-tinted active surface, turning raw digits into a dedicated sports timer.</p>
+
+        <div class="app-preview">
+          <section class="opt5-bar is-running" data-clock-demo="5">
+            <div class="opt5-left">
+              <div class="opt5-tiles tabular" aria-label="Elapsed time">
+                <span class="opt5-tile" data-tile-min>14</span>
+                <span class="opt5-sep">:</span>
+                <span class="opt5-tile" data-tile-sec>32</span>
+              </div>
+              <span class="opt5-rest tabular" data-rest-badge hidden>
+                <span data-rest-val>01:18</span>
+                <button type="button" class="opt1-rest-x" data-clear-rest aria-label="Stop rest">×</button>
+              </span>
+            </div>
+            <div class="opt5-controls">
+              <button type="button" class="opt5-btn is-primary" data-action="toggle"></button>
+              <button type="button" class="opt5-btn is-icon is-ok" data-action="finish" title="Finish &amp; Save" aria-label="Finish and save">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </button>
+              <button type="button" class="opt5-btn is-icon" data-action="reset" title="Reset" aria-label="Reset timer">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+              </button>
+            </div>
+          </section>
+
+          <div class="ctx-selector" aria-hidden="true">
+            <div class="ctx-plyo">
+              <div class="ctx-seg is-selected">Day A <span class="ctx-dot"></span></div>
+              <div class="ctx-seg">Day B</div>
+              <div class="ctx-seg">Day C</div>
+            </div>
+            <div class="ctx-court">Court</div>
+          </div>
+          <div class="ctx-heading-row" aria-hidden="true">
+            <div><span class="ctx-h1">Day A</span><span class="ctx-sub">Two-Foot Elasticity · 40m</span></div>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+
+  <script>
+    const PLAY_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+    const PAUSE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>';
+
+    const demos = Array.from(document.querySelectorAll('[data-clock-demo]')).map(el => ({
+      el,
+      id: el.dataset.clockDemo,
+      running: true,
+      elapsedSec: 14 * 60 + 32,
+      restSec: 0
+    }));
+
+    function pad(n) { return String(Math.max(0, Math.floor(n))).padStart(2, '0'); }
+
+    function formatMMSS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${pad(m)}:${pad(s)}`;
+    }
+
+    function renderDemo(d) {
+      const { el, running, elapsedSec, restSec } = d;
+      const isPaused = !running && elapsedSec > 0;
+      const hasProgress = elapsedSec > 0;
+
+      el.classList.toggle('is-running', running);
+      el.classList.toggle('is-paused', isPaused);
+
+      const m = pad(Math.floor(elapsedSec / 60));
+      const s = pad(elapsedSec % 60);
+
+      const plain = el.querySelector('[data-clock-plain]');
+      if (plain) plain.textContent = `${m}:${s}`;
+
+      const split = el.querySelector('[data-clock-split]');
+      if (split) split.innerHTML = `${m}<span class="sec-dim">:${s}</span>`;
+
+      const colon = el.querySelector('[data-clock-colon]');
+      if (colon) colon.innerHTML = `${m}<span class="opt3-colon">:</span>${s}`;
+
+      const tileMin = el.querySelector('[data-tile-min]');
+      const tileSec = el.querySelector('[data-tile-sec]');
+      if (tileMin) tileMin.textContent = m;
+      if (tileSec) tileSec.textContent = s;
+
+      // Option 4 ring progress (60-second sweep)
+      const ring = el.querySelector('[data-ring-circle]');
+      if (ring) {
+        const circ = 2 * Math.PI * 18;
+        const frac = (elapsedSec % 60) / 60;
+        ring.style.strokeDashoffset = String(circ * (1 - frac));
+      }
+
+      // Status strings
+      const statusText = el.querySelector('[data-status-text]');
+      if (statusText) {
+        statusText.textContent = running ? 'Live session · Day A' : isPaused ? 'Paused · Day A' : 'Ready to train · Day A';
+      }
+
+      const statusSub = el.querySelector('[data-status-sub]');
+      if (statusSub) {
+        statusSub.textContent = running ? 'Running · 4 / 12 sets' : isPaused ? 'Paused · 4 / 12 sets' : 'Tap dial to start';
+      }
+
+      // Toggle buttons
+      const toggleBtn = el.querySelector('[data-action="toggle"]');
+      if (toggleBtn) {
+        toggleBtn.innerHTML = running
+          ? `${PAUSE_SVG}<span>Pause</span>`
+          : hasProgress
+            ? `${PLAY_SVG}<span>Resume</span>`
+            : `${PLAY_SVG}<span>Start</span>`;
+      }
+
+      const toggleIcon = el.querySelector('[data-action="toggle-icon"]');
+      if (toggleIcon) {
+        toggleIcon.innerHTML = running ? PAUSE_SVG : PLAY_SVG;
+      }
+
+      const finishBtn = el.querySelector('[data-action="finish"]');
+      const resetBtn = el.querySelector('[data-action="reset"]');
+      if (finishBtn) finishBtn.hidden = !hasProgress;
+      if (resetBtn) resetBtn.hidden = !hasProgress;
+
+      // Rest badge
+      const restBadge = el.querySelector('[data-rest-badge]');
+      const restVal = el.querySelector('[data-rest-val]');
+      if (restBadge) restBadge.hidden = restSec <= 0;
+      if (restVal && restSec > 0) restVal.textContent = formatMMSS(restSec);
+    }
+
+    // Wire per-option interactive controls
+    demos.forEach(d => {
+      d.el.addEventListener('click', e => {
+        const actionEl = e.target.closest('[data-action]');
+        if (actionEl) {
+          const act = actionEl.dataset.action;
+          if (act === 'toggle' || act === 'toggle-icon') {
+            d.running = !d.running;
+          } else if (act === 'reset' || act === 'finish') {
+            d.running = false;
+            d.elapsedSec = 0;
+            d.restSec = 0;
+          }
+          renderDemo(d);
+          return;
+        }
+        if (e.target.closest('[data-clear-rest]')) {
+          d.restSec = 0;
+          renderDemo(d);
+        }
+      });
+      renderDemo(d);
+    });
+
+    // Global state buttons
+    document.querySelectorAll('[data-global-state]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-global-state]').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        const mode = btn.dataset.globalState;
+        demos.forEach(d => {
+          if (mode === 'idle') {
+            d.running = false;
+            d.elapsedSec = 0;
+          } else if (mode === 'running') {
+            d.running = true;
+            if (d.elapsedSec === 0) d.elapsedSec = 14 * 60 + 32;
+          } else if (mode === 'paused') {
+            d.running = false;
+            if (d.elapsedSec === 0) d.elapsedSec = 14 * 60 + 32;
+          }
+          renderDemo(d);
+        });
+      });
+    });
+
+    // Simulate Set Rest toggle
+    const restToggle = document.getElementById('toggle-rest-demo');
+    restToggle.addEventListener('click', () => {
+      const next = !restToggle.classList.contains('is-active');
+      restToggle.classList.toggle('is-active', next);
+      restToggle.setAttribute('aria-pressed', String(next));
+      demos.forEach(d => {
+        d.restSec = next ? 78 : 0;
+        renderDemo(d);
+      });
+    });
+
+    // Layout toggle (Mobile Cards vs Desktop Width)
+    const grid = document.getElementById('options-grid');
+    document.querySelectorAll('[data-layout]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-layout]').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        grid.classList.toggle('is-wide', btn.dataset.layout === 'wide');
+      });
+    });
+
+    // Live 1-second tick
+    setInterval(() => {
+      demos.forEach(d => {
+        let changed = false;
+        if (d.running) {
+          d.elapsedSec += 1;
+          changed = true;
+        }
+        if (d.restSec > 0) {
+          d.restSec -= 1;
+          changed = true;
+        }
+        if (changed) renderDemo(d);
+      });
+    }, 1000);
+  </script>
+</body>
+</html>

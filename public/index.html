@@ -76,43 +76,38 @@
       </section>
 
       <div id="app-content" hidden>
-      <!-- Compact Top Timer Bar -->
+      <!-- Borderless Live Top Timer Bar (3C) -->
       <section class="timer-bar" id="timer-strip" aria-label="Workout timer">
         <div class="timer-top">
           <div class="timer-display">
-            <output class="timer-clock" id="session-clock" aria-live="off">00:00</output>
+            <output class="timer-clock" id="session-clock" aria-live="off">00<span class="timer-colon">:</span>00</output>
+            <span class="timer-rest-inline" id="rest-inline" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>
+              <output id="rest-clock" aria-live="off">00:00</output>
+              <button type="button" class="icon-btn-xs" id="btn-stop-rest" aria-label="Stop rest timer">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </span>
           </div>
 
           <div class="timer-controls">
-            <button type="button" class="btn btn-primary" id="btn-toggle-timer" aria-label="Start workout">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            <div class="timer-secondary-actions" id="timer-secondary-actions" aria-hidden="true">
+              <div class="timer-secondary-inner">
+                <button type="button" class="timer-ghost-btn timer-ghost-reset" id="btn-reset-timer" aria-label="Reset timer" title="Reset" tabindex="-1">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                </button>
+                <button type="button" class="timer-ghost-btn timer-ghost-ok" id="btn-finish-session" aria-label="Finish and save session" title="Finish &amp; Save" tabindex="-1">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="timer-pill-btn" id="btn-toggle-timer" aria-label="Start workout">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
               <span>Start</span>
-            </button>
-            <button type="button" class="icon-btn icon-btn-ok" id="btn-finish-session" aria-label="Finish and save session" title="Finish &amp; Save" hidden>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            </button>
-            <button type="button" class="icon-btn" id="btn-reset-timer" aria-label="Reset timer" title="Reset" hidden>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
             </button>
           </div>
         </div>
-
-        <div class="rest-presets" role="group" aria-label="Rest countdown">
-          <span class="rest-icon-label" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
-          </span>
-          <button type="button" class="chip-btn" data-rest="60">60s</button>
-          <button type="button" class="chip-btn" data-rest="90">90s</button>
-          <button type="button" class="chip-btn" data-rest="120">2m</button>
-          <button type="button" class="chip-btn" data-rest="150">2.5m</button>
-          <span class="timer-rest-inline" id="rest-inline" hidden>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>
-            <output id="rest-clock" aria-live="off">00:00</output>
-            <button type="button" class="icon-btn-xs" id="btn-stop-rest" aria-label="Stop rest timer">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-          </span>
-        </div>
+        <div class="timer-live-rail" aria-hidden="true"></div>
       </section>
 
       <div class="views-stage" id="views-stage">
