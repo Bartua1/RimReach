@@ -1220,20 +1220,34 @@
     }
   }
 
-  function loadClerkScript(publishableKey) {
+  function loadExternalScript(src, attrs = {}) {
     return new Promise((resolve, reject) => {
-      if (window.Clerk) return resolve(window.Clerk);
-      const fapi = parseClerkFrontendApi(publishableKey);
-      if (!fapi) return reject(new Error('Invalid Clerk publishable key'));
       const script = document.createElement('script');
       script.async = true;
       script.crossOrigin = 'anonymous';
-      script.dataset.clerkPublishableKey = publishableKey;
-      script.src = `https://${fapi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`;
-      script.onload = () => resolve(window.Clerk);
-      script.onerror = () => reject(new Error('Failed to load Clerk authentication'));
+      for (const [key, value] of Object.entries(attrs)) {
+        script.setAttribute(key, value);
+      }
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`Failed to load ${src}`));
       document.head.appendChild(script);
     });
+  }
+
+  async function loadClerkScript(publishableKey) {
+    const fapi = parseClerkFrontendApi(publishableKey);
+    if (!fapi) throw new Error('Invalid Clerk publishable key');
+
+    if (!window.__internal_ClerkUICtor) {
+      await loadExternalScript(`https://${fapi}/npm/@clerk/ui@1/dist/ui.browser.js`);
+    }
+    if (!window.Clerk) {
+      await loadExternalScript(`https://${fapi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, {
+        'data-clerk-publishable-key': publishableKey
+      });
+    }
+    return window.Clerk;
   }
 
   async function syncAuthUi() {
@@ -1328,7 +1342,11 @@
     }
 
     clerkInstance = await loadClerkScript(config.publishableKey);
-    await clerkInstance.load();
+    await clerkInstance.load({
+      ui: {
+        ClerkUI: window.__internal_ClerkUICtor
+      }
+    });
 
     let lastHandledUserId = undefined;
     const handleAuthChange = async () => {
