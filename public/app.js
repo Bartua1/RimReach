@@ -968,13 +968,14 @@
         </div>
 
         <div class="ex-body">
-          <div class="ex-title-wrap">
-            ${titleHtml}
-          </div>
-
-          <div class="ex-bar">
-            <div class="ex-specs">
-              ${ex.sets} × ${escapeHtml(ex.reps)}${ex.restSec > 0 ? ` · ${ex.restSec}s rest` : ''}
+          <div class="ex-header">
+            <div class="ex-header-main">
+              <div class="ex-title-wrap">
+                ${titleHtml}
+              </div>
+              <div class="ex-specs">
+                ${ex.sets} × ${escapeHtml(ex.reps)}${ex.restSec > 0 ? ` · ${ex.restSec}s rest` : ''}
+              </div>
             </div>
             <div class="ex-actions">
               ${exElapsedSec > 0 || isTiming ? `<span class="ex-timer-pill" data-ex-timer="${escapeHtml(ex.id)}">${formatDuration(exElapsedSec)}</span>` : ''}

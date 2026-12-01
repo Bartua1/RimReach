@@ -912,16 +912,23 @@ h1, h2 {
   padding: 0.72rem 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.42rem;
 }
 
-.ex-bar {
+.ex-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.4rem;
+  gap: 0.5rem;
   min-inline-size: 0;
-  flex-wrap: wrap;
+}
+
+.ex-header-main {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
 }
 
 .ex-title-wrap {
