@@ -18,6 +18,32 @@
     max: { label: 'Max Effort', cls: 'effort-max' }
   };
 
+  const MUSCLE_LABELS = {
+    quads: 'Quads',
+    glutes: 'Glutes',
+    hamstrings: 'Hamstrings',
+    calves: 'Calves',
+    tibialis: 'Shins',
+    ankles: 'Ankles',
+    hipFlexors: 'Hip Flexors',
+    adductors: 'Adductors',
+    core: 'Core',
+    lowerBack: 'Lower Back',
+    upperBack: 'Upper Back',
+    shoulders: 'Shoulders',
+    chest: 'Chest'
+  };
+
+  const EQUIPMENT_SHORT_LABELS = {
+    'weighted-vest': 'Weighted Vest',
+    'resistance-band': 'Resistance Band',
+    'dumbbells': 'Dumbbells',
+    'plyo-box': 'Plyo Box / Bench',
+    'basketball': 'Ball & Rim',
+    'pullup-bar': 'Pull-up Bar',
+    'weight-plates': 'Plate / KB'
+  };
+
   const EQUIPMENT_CATEGORY_LABELS = {
     load: 'Load',
     band: 'Band',
@@ -177,7 +203,9 @@
     trash: '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>',
     flame: '<svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2c.4 3.4-2.2 5.4-2.2 8.2 0 1.4 1 2.4 2.2 2.4 1.6 0 2.6-1.5 2.4-3.4 2.3 1.4 3.6 3.7 3.6 6.2A6 6 0 0 1 6 15.4C6 10.6 9.8 6.4 12 2z"/></svg>',
     restClock: '<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>',
-    close: '<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
+    close: '<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>',
+    gear: '<svg aria-hidden="true" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"></path><path d="M21 21l-1-1"></path><path d="M3 3l1 1"></path><path d="M18 22l4-4"></path><path d="M2 6l4-4"></path><path d="M3 10l7-7"></path><path d="M14 21l7-7"></path></svg>',
+    plusSmall: '<svg aria-hidden="true" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
   };
 
   let appState = null;
@@ -687,6 +715,98 @@
     renderExerciseList();
   }
 
+  function renderMuscleBodySvg(muscles) {
+    const primary = new Set(Array.isArray(muscles?.primary) ? muscles.primary : []);
+    const secondary = new Set(Array.isArray(muscles?.secondary) ? muscles.secondary : []);
+    const cls = (id) => {
+      if (primary.has(id)) return 'muscle is-primary';
+      if (secondary.has(id)) return 'muscle is-secondary';
+      return 'muscle';
+    };
+
+    return `<svg class="body-svg" viewBox="0 0 100 116" width="68" height="79" aria-hidden="true">
+      <g>
+        <circle class="silhouette" cx="24" cy="11" r="6.2"/>
+        <path class="silhouette" d="M21 17.5 L27 17.5 L27.5 21 L20.5 21 Z"/>
+        <path class="silhouette" d="M13 22 C15 20.5 33 20.5 35 22 L33.5 42 L31.5 55 L16.5 55 L14.5 42 Z"/>
+        <path class="silhouette" d="M12.5 23 C9.5 24 8 27 7.5 32 L5.5 53 C5.2 55 6.8 56.5 8.5 56 C10 55.5 10.8 54 11 52 L13 35 L14 25 Z"/>
+        <path class="silhouette" d="M35.5 23 C38.5 24 40 27 40.5 32 L42.5 53 C42.8 55 41.2 56.5 39.5 56 C38 55.5 37.2 54 37 52 L35 35 L34 25 Z"/>
+        <path class="silhouette" d="M16.5 54 L31.5 54 L33 64 L31.5 84 L30.8 106 L32 110 C32.3 111.5 31 112.5 29 112.5 L26.5 112.5 C25.3 112.5 24.8 111.5 25 110 L25.6 86 L24.5 64 L23.5 64 L22.4 86 L23 110 C23.2 111.5 22.7 112.5 21.5 112.5 L19 112.5 C17 112.5 15.7 111.5 16 110 L17.2 106 L16.5 84 L15 64 Z"/>
+        <path class="${cls('shoulders')}" d="M12 22.5 C10 23.5 8.8 26 8.5 29.5 L13.2 30 L14.2 23 Z"/>
+        <path class="${cls('shoulders')}" d="M36 22.5 C38 23.5 39.2 26 39.5 29.5 L34.8 30 L33.8 23 Z"/>
+        <path class="${cls('chest')}" d="M15 24.5 L23.3 24.5 L23.3 33.5 C19.5 34.5 16.2 33 15 30 Z"/>
+        <path class="${cls('chest')}" d="M33 24.5 L24.7 24.5 L24.7 33.5 C28.5 34.5 31.8 33 33 30 Z"/>
+        <rect class="${cls('core')}" x="18.8" y="35.5" width="10.4" height="16.5" rx="3.2"/>
+        <path class="${cls('hipFlexors')}" d="M16.2 52.5 L22.2 56 L21.2 61.5 L15.5 58.5 Z"/>
+        <path class="${cls('hipFlexors')}" d="M31.8 52.5 L25.8 56 L26.8 61.5 L32.5 58.5 Z"/>
+        <path class="${cls('adductors')}" d="M21 60 L23.5 60 L23 76 L20.5 72 Z"/>
+        <path class="${cls('adductors')}" d="M27 60 L24.5 60 L25 76 L27.5 72 Z"/>
+        <path class="${cls('quads')}" d="M15.4 59.5 C17.8 58.5 20.8 59.5 22.5 62.5 L22 81.5 C20 82.8 18 82.5 16.5 80.5 L15 65 Z"/>
+        <path class="${cls('quads')}" d="M32.6 59.5 C30.2 58.5 27.2 59.5 25.5 62.5 L26 81.5 C28 82.8 30 82.5 31.5 80.5 L33 65 Z"/>
+        <path class="${cls('tibialis')}" d="M16.8 86.5 C18.5 85.8 20.5 86 21.5 88 L21.2 104 C19.5 104.5 18 104 17.2 102.5 Z"/>
+        <path class="${cls('tibialis')}" d="M31.2 86.5 C29.5 85.8 27.5 86 26.5 88 L26.8 104 C28.5 104.5 30 104 30.8 102.5 Z"/>
+        <ellipse class="${cls('ankles')}" cx="19.5" cy="108.5" rx="3" ry="2.6"/>
+        <ellipse class="${cls('ankles')}" cx="28.5" cy="108.5" rx="3" ry="2.6"/>
+      </g>
+      <g transform="translate(52,0)">
+        <circle class="silhouette" cx="24" cy="11" r="6.2"/>
+        <path class="silhouette" d="M21 17.5 L27 17.5 L27.5 21 L20.5 21 Z"/>
+        <path class="silhouette" d="M13 22 C15 20.5 33 20.5 35 22 L33.5 42 L31.5 55 L16.5 55 L14.5 42 Z"/>
+        <path class="silhouette" d="M12.5 23 C9.5 24 8 27 7.5 32 L5.5 53 C5.2 55 6.8 56.5 8.5 56 C10 55.5 10.8 54 11 52 L13 35 L14 25 Z"/>
+        <path class="silhouette" d="M35.5 23 C38.5 24 40 27 40.5 32 L42.5 53 C42.8 55 41.2 56.5 39.5 56 C38 55.5 37.2 54 37 52 L35 35 L34 25 Z"/>
+        <path class="silhouette" d="M16.5 54 L31.5 54 L33 64 L31.5 84 L30.8 106 L32 110 C32.3 111.5 31 112.5 29 112.5 L26.5 112.5 C25.3 112.5 24.8 111.5 25 110 L25.6 86 L24.5 64 L23.5 64 L22.4 86 L23 110 C23.2 111.5 22.7 112.5 21.5 112.5 L19 112.5 C17 112.5 15.7 111.5 16 110 L17.2 106 L16.5 84 L15 64 Z"/>
+        <path class="${cls('upperBack')}" d="M14.5 23 L33.5 23 L31.5 39 L24 42 L16.5 39 Z"/>
+        <path class="${cls('lowerBack')}" d="M18 41.5 L30 41.5 L29.5 51.5 L18.5 51.5 Z"/>
+        <path class="${cls('glutes')}" d="M15.8 53 C18 51.5 22 52 23.4 55 L23.2 64.5 C20.5 66 17 65 15.3 62 Z"/>
+        <path class="${cls('glutes')}" d="M32.2 53 C30 51.5 26 52 24.6 55 L24.8 64.5 C27.5 66 31 65 32.7 62 Z"/>
+        <path class="${cls('hamstrings')}" d="M15.8 65.5 C18.5 66.5 21.2 66.5 22.8 65.5 L22.2 82 C20 82.8 18 82.5 16.5 80.5 Z"/>
+        <path class="${cls('hamstrings')}" d="M32.2 65.5 C29.5 66.5 26.8 66.5 25.2 65.5 L25.8 82 C28 82.8 30 82.5 31.5 80.5 Z"/>
+        <path class="${cls('calves')}" d="M16.4 85.5 C18.5 84 21 84.5 22.2 86.8 C22.5 92 21.8 97.5 21 103.5 C19.5 104 18 103.8 17.2 102 C16.3 96 15.8 90.5 16.4 85.5 Z"/>
+        <path class="${cls('calves')}" d="M31.6 85.5 C29.5 84 27 84.5 25.8 86.8 C25.5 92 26.2 97.5 27 103.5 C28.5 104 30 103.8 30.8 102 C31.7 96 32.2 90.5 31.6 85.5 Z"/>
+        <ellipse class="${cls('ankles')}" cx="19.5" cy="108" rx="2.6" ry="3.2"/>
+        <ellipse class="${cls('ankles')}" cx="28.5" cy="108" rx="2.6" ry="3.2"/>
+      </g>
+    </svg>`;
+  }
+
+  function renderExerciseGearRow(ex) {
+    const ownedIds = new Set(
+      (appState?.equipment || []).filter(item => item.owned).map(item => item.id)
+    );
+    const req = Array.isArray(ex.requiredEquipment) ? ex.requiredEquipment : [];
+    const opt = Array.isArray(ex.optionalLoad) ? ex.optionalLoad : [];
+
+    const chips = [];
+    if (req.length === 0) {
+      chips.push('<span class="gear-chip gear-chip--bw">Bodyweight</span>');
+    } else {
+      for (const id of req) {
+        const label = EQUIPMENT_SHORT_LABELS[id] || id;
+        const owned = ownedIds.has(id);
+        chips.push(`<span class="gear-chip gear-chip--req ${owned ? 'is-owned' : ''}" title="${owned ? 'Owned in My Equipment' : 'Required gear'}">${ICONS.gear}<span>${escapeHtml(label)}</span></span>`);
+      }
+    }
+
+    for (const id of opt) {
+      const label = EQUIPMENT_SHORT_LABELS[id] || id;
+      const owned = ownedIds.has(id);
+      chips.push(`<span class="gear-chip gear-chip--load ${owned ? 'is-owned' : ''}" title="${owned ? 'Optional load (you own this!)' : 'Optional load progression'}">${ICONS.plusSmall}<span>${escapeHtml(label)}</span></span>`);
+    }
+
+    return `<div class="ex-gear-row" aria-label="Equipment and optional load">${chips.join('')}</div>`;
+  }
+
+  function renderExerciseMuscleTags(muscles) {
+    const primary = Array.isArray(muscles?.primary) ? muscles.primary : [];
+    const secondary = Array.isArray(muscles?.secondary) ? muscles.secondary : [];
+    if (primary.length === 0 && secondary.length === 0) return '';
+    const tags = [
+      ...primary.map(m => `<span class="muscle-tag"><span class="muscle-dot"></span>${escapeHtml(MUSCLE_LABELS[m] || m)}</span>`),
+      ...secondary.map(m => `<span class="muscle-tag muscle-tag--sec"><span class="muscle-dot muscle-dot--sec"></span>${escapeHtml(MUSCLE_LABELS[m] || m)}</span>`)
+    ];
+    return `<div class="ex-muscle-tags" aria-label="Activated muscles">${tags.join('')}</div>`;
+  }
+
   function renderExerciseList() {
     const workout = appState.workouts.find(w => w.id === selectedWorkoutId) || appState.workouts[0];
     const list = document.getElementById('exercise-list');
@@ -698,6 +818,9 @@
       const exElapsedSec = Math.floor(getExerciseElapsedMs(ex.id) / 1000);
       const effort = EFFORT_META[ex.effort] || EFFORT_META.controlled;
       const cueOpen = expandedCues.has(ex.id);
+      const muscles = ex.muscles || { primary: [], secondary: [] };
+      const primaryNames = (muscles.primary || []).map(m => MUSCLE_LABELS[m] || m);
+      const placardLabel = primaryNames.slice(0, 2).join(' · ') || 'Full Body';
 
       const setButtons = Array.from({ length: ex.sets }, (_, idx) => {
         const setNum = idx + 1;
@@ -727,35 +850,47 @@
         </button>${restPill}`;
       }).join('');
 
-      return `<li class="exercise-row ${isComplete ? 'is-complete' : ''} ${isTiming ? 'is-timing' : ''}">
-        <div class="ex-top">
-          <div class="ex-main">
-            <div class="ex-title-line">
-              <span class="exercise-name">${escapeHtml(ex.name)}</span>
-              <span class="effort-pill ${effort.cls}">${ex.effort === 'max' ? ICONS.flame : ''}${effort.label}</span>
-            </div>
-            <div class="ex-specs">
-              ${ex.sets} × ${escapeHtml(ex.reps)}${ex.restSec > 0 ? ` · ${ex.restSec}s rest` : ''}
-            </div>
-          </div>
+      const titleHtml = ex.link
+        ? `<a class="ex-title-link" href="${escapeHtml(ex.link)}" target="_blank" rel="noopener noreferrer" aria-label="Watch YouTube form video for ${escapeHtml(ex.name)}" title="Watch form video on YouTube"><span class="ex-title-text">${escapeHtml(ex.name)}</span><span class="ex-yt-inline" aria-hidden="true">${ICONS.youtube}</span></a>`
+        : `<span class="exercise-name">${escapeHtml(ex.name)}</span>`;
 
-          <div class="ex-actions">
-            ${exElapsedSec > 0 || isTiming ? `<span class="ex-timer-pill" data-ex-timer="${escapeHtml(ex.id)}">${formatDuration(exElapsedSec)}</span>` : ''}
-            <button type="button" class="icon-btn ${isTiming ? 'is-active' : ''}" data-time-exercise="${escapeHtml(ex.id)}" aria-label="${isTiming ? 'Stop timing' : 'Time'} ${escapeHtml(ex.name)}" title="Time exercise">
-              ${ICONS.timer}
-            </button>
-            ${ex.link ? `<a class="icon-btn icon-btn-yt" href="${escapeHtml(ex.link)}" target="_blank" rel="noopener noreferrer" aria-label="Watch YouTube video for ${escapeHtml(ex.name)}" title="Form video">${ICONS.youtube}</a>` : ''}
-            ${ex.cues ? `<button type="button" class="icon-btn ${cueOpen ? 'is-active' : ''}" data-toggle-cue="${escapeHtml(ex.id)}" aria-expanded="${cueOpen}" aria-label="Form cue for ${escapeHtml(ex.name)}" title="Form cue">${ICONS.info}</button>` : ''}
-            <button type="button" class="icon-btn" data-edit-exercise="${escapeHtml(ex.id)}" aria-label="Edit ${escapeHtml(ex.name)}" title="Edit">
-              ${ICONS.edit}
-            </button>
-          </div>
+      return `<li class="exercise-row ${isComplete ? 'is-complete' : ''} ${isTiming ? 'is-timing' : ''}">
+        <div class="ex-placard" aria-label="Target muscles: ${escapeHtml(primaryNames.join(', ') || 'General')}">
+          ${renderMuscleBodySvg(muscles)}
+          <span class="ex-placard-lbl">${escapeHtml(placardLabel)}</span>
         </div>
 
-        ${ex.cues ? `<p class="ex-cue" ${cueOpen ? '' : 'hidden'}>${escapeHtml(ex.cues)}</p>` : ''}
+        <div class="ex-body">
+          <div class="ex-bar">
+            <span class="effort-pill ${effort.cls}">${ex.effort === 'max' ? ICONS.flame : ''}${effort.label}</span>
+            <div class="ex-actions">
+              ${exElapsedSec > 0 || isTiming ? `<span class="ex-timer-pill" data-ex-timer="${escapeHtml(ex.id)}">${formatDuration(exElapsedSec)}</span>` : ''}
+              <button type="button" class="icon-btn ${isTiming ? 'is-active' : ''}" data-time-exercise="${escapeHtml(ex.id)}" aria-label="${isTiming ? 'Stop timing' : 'Time'} ${escapeHtml(ex.name)}" title="Time exercise">
+                ${ICONS.timer}
+              </button>
+              ${ex.cues ? `<button type="button" class="icon-btn ${cueOpen ? 'is-active' : ''}" data-toggle-cue="${escapeHtml(ex.id)}" aria-expanded="${cueOpen}" aria-label="Form cue for ${escapeHtml(ex.name)}" title="Form cue">${ICONS.info}</button>` : ''}
+              <button type="button" class="icon-btn" data-edit-exercise="${escapeHtml(ex.id)}" aria-label="Edit ${escapeHtml(ex.name)}" title="Edit">
+                ${ICONS.edit}
+              </button>
+            </div>
+          </div>
 
-        <div class="set-checks" role="group" aria-label="Sets for ${escapeHtml(ex.name)}">
-          ${setButtons}
+          <div class="ex-title-wrap">
+            ${titleHtml}
+          </div>
+
+          <div class="ex-specs">
+            ${ex.sets} × ${escapeHtml(ex.reps)}${ex.restSec > 0 ? ` · ${ex.restSec}s rest` : ''}
+          </div>
+
+          ${renderExerciseGearRow(ex)}
+          ${renderExerciseMuscleTags(muscles)}
+
+          ${ex.cues ? `<p class="ex-cue" ${cueOpen ? '' : 'hidden'}>${escapeHtml(ex.cues)}</p>` : ''}
+
+          <div class="set-checks" role="group" aria-label="Sets for ${escapeHtml(ex.name)}">
+            ${setButtons}
+          </div>
         </div>
       </li>`;
     }).join('');
@@ -870,12 +1005,17 @@
       histEl.innerHTML = `<ul class="history-list">
         ${sessions.slice(0, 20).map(s => {
           const mins = Math.max(1, Math.round((s.durationSeconds || 0) / 60));
+          const soreness = Number.isFinite(Number(s.kneeSoreness)) ? Number(s.kneeSoreness) : 0;
           return `<li class="history-item">
             <div class="history-main">
               <span class="history-title">${escapeHtml(s.workoutCode)} · ${mins}m</span>
-              <span class="history-meta">${escapeHtml(formatDateShort(s.completedAt))} · ${s.totalContacts || 0} contacts · RPE ${s.rpe} · Knees ${s.kneeSoreness}/10</span>
+              <span class="history-meta">${escapeHtml(formatDateShort(s.completedAt))} · ${s.totalContacts || 0} contacts · RPE ${s.rpe} · Knees ${soreness}/10</span>
+              ${s.notes ? `<span class="history-notes">${escapeHtml(s.notes)}</span>` : ''}
             </div>
-            <button type="button" class="icon-btn" data-delete-session="${escapeHtml(s.id)}" aria-label="Delete session">${ICONS.trash}</button>
+            <div class="history-actions">
+              <button type="button" class="icon-btn" data-edit-session="${escapeHtml(s.id)}" aria-label="Edit session" title="Edit session">${ICONS.edit}</button>
+              <button type="button" class="icon-btn" data-delete-session="${escapeHtml(s.id)}" aria-label="Delete session" title="Delete session">${ICONS.trash}</button>
+            </div>
           </li>`;
         }).join('')}
       </ul>`;
@@ -998,13 +1138,18 @@
     for (const s of daySessions) {
       const mins = Math.max(1, Math.round((s.durationSeconds || 0) / 60));
       const isCourt = s.workoutId === 'day-pickup';
+      const soreness = Number.isFinite(Number(s.kneeSoreness)) ? Number(s.kneeSoreness) : 0;
       itemsHtml.push(`<div class="cal-detail-row">
         <div class="cal-detail-info">
           <span class="cal-detail-title">
             <span class="cal-badge ${isCourt ? 'cal-badge-bball' : 'cal-badge-plyo'}">${escapeHtml(s.workoutCode)}</span>
             ${escapeHtml(s.workoutTitle)} · ${mins}m
           </span>
-          <span class="cal-detail-meta">${s.totalContacts || 0} contacts · RPE ${s.rpe} · Knees ${s.kneeSoreness}/10</span>
+          <span class="cal-detail-meta">${s.totalContacts || 0} contacts · RPE ${s.rpe} · Knees ${soreness}/10</span>
+          ${s.notes ? `<span class="history-notes">${escapeHtml(s.notes)}</span>` : ''}
+        </div>
+        <div class="cal-detail-actions">
+          <button type="button" class="icon-btn icon-btn-sm" data-edit-session="${escapeHtml(s.id)}" aria-label="Edit session" title="Edit session">${ICONS.edit}</button>
         </div>
       </div>`);
     }
@@ -1755,6 +1900,53 @@
     dialog.showModal();
   }
 
+  function openEditSessionDialog(sessionId) {
+    const session = (appState?.sessions || []).find(s => s.id === sessionId);
+    if (!session) return;
+
+    const dialog = document.getElementById('dialog-edit-session');
+    const select = document.getElementById('edit-session-workout');
+    const workouts = appState.workouts || [];
+    const options = workouts.map(w =>
+      `<option value="${escapeHtml(w.id)}">${escapeHtml(w.code)} — ${escapeHtml(w.title)}</option>`
+    );
+    if (!workouts.some(w => w.id === session.workoutId)) {
+      options.unshift(`<option value="${escapeHtml(session.workoutId)}">${escapeHtml(session.workoutCode)} — ${escapeHtml(session.workoutTitle)}</option>`);
+    }
+    select.innerHTML = options.join('');
+    select.value = session.workoutId;
+
+    document.getElementById('edit-session-id').value = session.id;
+    document.getElementById('edit-session-date').value = toLocalDateKey(session.completedAt);
+    document.getElementById('edit-session-minutes').value = Math.max(1, Math.round((session.durationSeconds || 0) / 60));
+    document.getElementById('edit-session-contacts').value = Math.max(0, Math.round(Number(session.totalContacts) || 0));
+    document.getElementById('edit-session-rpe').value = Number.isFinite(Number(session.rpe)) ? Number(session.rpe) : 7;
+    document.getElementById('edit-session-soreness').value = Number.isFinite(Number(session.kneeSoreness)) ? Number(session.kneeSoreness) : 0;
+    document.getElementById('edit-session-notes').value = session.notes || '';
+
+    dialog.showModal();
+  }
+
+  const LOAD_EQUIPMENT_IDS = ['weighted-vest', 'dumbbells', 'weight-plates', 'resistance-band'];
+
+  function renderPickerChips(containerId, options, selectedValues, selectedClass = 'is-selected') {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const selectedSet = new Set(Array.isArray(selectedValues) ? selectedValues : []);
+    container.innerHTML = options.map(([value, label]) => {
+      const isSelected = selectedSet.has(value);
+      return `<button type="button" class="picker-chip ${isSelected ? selectedClass : ''}" data-picker-value="${escapeHtml(value)}" data-selected-class="${selectedClass}" aria-pressed="${isSelected}">${escapeHtml(label)}</button>`;
+    }).join('');
+  }
+
+  function readPickerChips(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return [];
+    return Array.from(container.querySelectorAll('.picker-chip[aria-pressed="true"]'))
+      .map(btn => btn.dataset.pickerValue)
+      .filter(Boolean);
+  }
+
   function openEditExerciseDialog(exerciseId) {
     const workout = appState.workouts.find(w => w.id === selectedWorkoutId);
     const ex = workout?.exercises.find(e => e.id === exerciseId);
@@ -1769,6 +1961,14 @@
     document.getElementById('edit-ex-reps').value = ex.reps;
     document.getElementById('edit-ex-rest').value = ex.restSec;
     document.getElementById('edit-ex-cues').value = ex.cues || '';
+
+    renderPickerChips('edit-ex-muscles', Object.entries(MUSCLE_LABELS), ex.muscles?.primary || [], 'is-selected-muscle');
+    renderPickerChips('edit-ex-req-gear', Object.entries(EQUIPMENT_SHORT_LABELS), ex.requiredEquipment || []);
+    renderPickerChips(
+      'edit-ex-opt-load',
+      LOAD_EQUIPMENT_IDS.map(id => [id, EQUIPMENT_SHORT_LABELS[id]]),
+      ex.optionalLoad || []
+    );
 
     document.getElementById('dialog-edit-exercise').showModal();
   }
@@ -2141,7 +2341,19 @@
 
     document.getElementById('btn-open-add-exercise').addEventListener('click', () => {
       document.getElementById('form-add-exercise').reset();
+      renderPickerChips('add-ex-muscles', Object.entries(MUSCLE_LABELS), ['quads', 'glutes'], 'is-selected-muscle');
+      renderPickerChips('add-ex-req-gear', Object.entries(EQUIPMENT_SHORT_LABELS), []);
+      renderPickerChips('add-ex-opt-load', LOAD_EQUIPMENT_IDS.map(id => [id, EQUIPMENT_SHORT_LABELS[id]]), []);
       document.getElementById('dialog-add-exercise').showModal();
+    });
+
+    document.addEventListener('click', (e) => {
+      const chip = e.target.closest('.picker-chip[data-picker-value]');
+      if (!chip) return;
+      const next = chip.getAttribute('aria-pressed') !== 'true';
+      chip.setAttribute('aria-pressed', String(next));
+      const cls = chip.dataset.selectedClass || 'is-selected';
+      chip.classList.toggle(cls, next);
     });
 
     document.getElementById('btn-open-jump-dialog').addEventListener('click', () => {
@@ -2174,8 +2386,10 @@
       commitActiveExerciseTime();
       const workoutId = document.getElementById('finish-workout').value;
       const durationMinutes = Number(document.getElementById('finish-minutes').value) || 30;
-      const rpe = Number(document.getElementById('finish-rpe').value) || 7;
-      const kneeSoreness = Number(document.getElementById('finish-soreness').value) || 2;
+      const rawRpe = Number(document.getElementById('finish-rpe').value);
+      const rpe = Number.isFinite(rawRpe) ? rawRpe : 7;
+      const rawSoreness = Number(document.getElementById('finish-soreness').value);
+      const kneeSoreness = Number.isFinite(rawSoreness) ? rawSoreness : 2;
       const notes = document.getElementById('finish-notes').value.trim();
 
       const workout = appState.workouts.find(w => w.id === workoutId);
@@ -2225,6 +2439,10 @@
 
       const workoutId = document.getElementById('edit-ex-workout-id').value;
       const exerciseId = document.getElementById('edit-ex-id').value;
+      const existingWorkout = appState.workouts.find(w => w.id === workoutId);
+      const existingEx = existingWorkout?.exercises.find(e => e.id === exerciseId);
+      const primaryMuscles = readPickerChips('edit-ex-muscles');
+      const secondaryMuscles = (existingEx?.muscles?.secondary || []).filter(m => !primaryMuscles.includes(m));
       try {
         appState = await api(`/api/workouts/${encodeURIComponent(workoutId)}/exercises/${encodeURIComponent(exerciseId)}`, {
           method: 'PATCH',
@@ -2235,7 +2453,10 @@
             sets: Number(document.getElementById('edit-ex-sets').value),
             reps: document.getElementById('edit-ex-reps').value,
             restSec: Number(document.getElementById('edit-ex-rest').value),
-            cues: document.getElementById('edit-ex-cues').value
+            cues: document.getElementById('edit-ex-cues').value,
+            muscles: { primary: primaryMuscles, secondary: secondaryMuscles },
+            requiredEquipment: readPickerChips('edit-ex-req-gear'),
+            optionalLoad: readPickerChips('edit-ex-opt-load')
           })
         });
         renderTrainView();
@@ -2262,7 +2483,10 @@
             reps: document.getElementById('add-ex-reps').value,
             restSec: Number(document.getElementById('add-ex-rest').value),
             contacts: Number(document.getElementById('add-ex-contacts').value),
-            cues: document.getElementById('add-ex-cues').value
+            cues: document.getElementById('add-ex-cues').value,
+            muscles: { primary: readPickerChips('add-ex-muscles'), secondary: [] },
+            requiredEquipment: readPickerChips('add-ex-req-gear'),
+            optionalLoad: readPickerChips('add-ex-opt-load')
           })
         });
         renderTrainView();
@@ -2300,7 +2524,62 @@
       }
     });
 
+    const editSessionDialog = document.getElementById('dialog-edit-session');
+    editSessionDialog.addEventListener('close', async () => {
+      const action = editSessionDialog.returnValue;
+      editSessionDialog.returnValue = '';
+      if (action !== 'save') return;
+
+      const sessionId = document.getElementById('edit-session-id').value;
+      const existing = (appState?.sessions || []).find(s => s.id === sessionId);
+      if (!sessionId || !existing) return;
+
+      const workoutId = document.getElementById('edit-session-workout').value;
+      const durationMinutes = Number(document.getElementById('edit-session-minutes').value);
+      const totalContacts = Number(document.getElementById('edit-session-contacts').value);
+      const rpe = Number(document.getElementById('edit-session-rpe').value);
+      const kneeSoreness = Number(document.getElementById('edit-session-soreness').value);
+      const notes = document.getElementById('edit-session-notes').value.trim();
+      const dateVal = document.getElementById('edit-session-date').value;
+
+      const patch = {
+        workoutId,
+        durationSeconds: Math.round((Number.isFinite(durationMinutes) ? durationMinutes : 30) * 60),
+        totalContacts: Number.isFinite(totalContacts) ? totalContacts : existing.totalContacts,
+        rpe: Number.isFinite(rpe) ? rpe : existing.rpe,
+        kneeSoreness: Number.isFinite(kneeSoreness) ? kneeSoreness : existing.kneeSoreness,
+        notes
+      };
+
+      if (dateVal && dateVal !== toLocalDateKey(existing.completedAt)) {
+        const parsedDay = parseDateKey(dateVal);
+        if (parsedDay) {
+          const prevDt = new Date(existing.completedAt);
+          if (Number.isFinite(prevDt.getTime())) {
+            parsedDay.setHours(prevDt.getHours(), prevDt.getMinutes(), prevDt.getSeconds(), 0);
+          }
+          patch.completedAt = parsedDay.toISOString();
+        }
+      }
+
+      try {
+        appState = await api(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(patch)
+        });
+        renderAll();
+        showToast('Session updated');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
     document.getElementById('session-history-list').addEventListener('click', async e => {
+      const editBtn = e.target.closest('[data-edit-session]');
+      if (editBtn) {
+        openEditSessionDialog(editBtn.dataset.editSession);
+        return;
+      }
       const btn = e.target.closest('[data-delete-session]');
       if (!btn) return;
       try {
@@ -2397,6 +2676,7 @@
             body: JSON.stringify({ owned: false })
           });
           renderProfileView();
+          renderExerciseList();
           showToast('Equipment removed');
         } catch (err) {
           showToast(err.message);
@@ -2420,6 +2700,7 @@
           body: JSON.stringify({ owned: true, config })
         });
         renderProfileView();
+        renderExerciseList();
         showToast(eqDialogMode === 'add' ? `${item.name} added` : 'Configuration saved');
       } catch (err) {
         showToast(err.message);
@@ -2637,6 +2918,12 @@
         } catch (err) {
           showToast(err.message);
         }
+        return;
+      }
+
+      const editSessionBtn = e.target.closest('[data-edit-session]');
+      if (editSessionBtn) {
+        openEditSessionDialog(editSessionBtn.dataset.editSession);
         return;
       }
 

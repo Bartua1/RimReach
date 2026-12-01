@@ -15,6 +15,10 @@
   --yt-red: #E52D27;
   --yt-red-soft: #FDECEB;
 
+  --muscle-base: #CFD7E3;
+  --muscle-primary: #DC2626;
+  --muscle-secondary: #F87171;
+
   --status-optimal: #0E7C55;
   --status-optimal-bg: #E8F7F1;
   --status-caution: #B45D00;
@@ -651,59 +655,164 @@ h1, h2 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Flat Divided Exercise List (replaces stacked cards) */
+/* Gym Machine Placard Exercise Cards */
 .exercise-sheet {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-block-start: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
 .exercise-row {
-  padding-block: 0.85rem;
-  border-block-end: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+  overflow: hidden;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .exercise-row.is-timing {
   background: var(--bg-timer);
-  margin-inline: -0.5rem;
-  padding-inline: 0.5rem;
-  border-radius: var(--radius-sm);
+  border-color: rgba(217, 79, 24, 0.45);
 }
 
+.exercise-row.is-complete .ex-title-link,
 .exercise-row.is-complete .exercise-name {
   color: var(--ink-muted);
 }
 
-.ex-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
+.exercise-row.is-complete .ex-yt-inline {
+  opacity: 0.7;
 }
 
-.ex-main {
-  min-inline-size: 0;
-  flex: 1 1 auto;
+/* Left Anatomy Placard */
+.ex-placard {
+  background: var(--bg-subtle);
+  border-inline-end: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 0.35rem 0.5rem;
+  gap: 0.3rem;
+  min-inline-size: 0;
 }
 
-.ex-title-line {
+.exercise-row.is-timing .ex-placard {
+  background: #FCEEE6;
+  border-inline-end-color: rgba(217, 79, 24, 0.22);
+}
+
+.body-svg {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 72px;
+  block-size: auto;
+  user-select: none;
+}
+
+.body-svg .silhouette {
+  fill: var(--muscle-base);
+}
+
+.body-svg .muscle {
+  fill: transparent;
+}
+
+.body-svg .muscle.is-primary {
+  fill: var(--muscle-primary);
+}
+
+.body-svg .muscle.is-secondary {
+  fill: var(--muscle-secondary);
+  opacity: 0.78;
+}
+
+.ex-placard-lbl {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  text-align: center;
+  line-height: 1.2;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Right Card Content */
+.ex-body {
+  min-inline-size: 0;
+  padding: 0.72rem 0.85rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 0.45rem;
 }
 
-.exercise-name {
-  font-size: 0.96rem;
-  font-weight: 600;
+.ex-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.ex-title-wrap {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ex-title-link {
+  display: inline;
+  text-decoration: none;
   color: var(--ink-primary);
+  font-size: 0.98rem;
+  font-weight: 650;
+  line-height: 1.3;
+  border-radius: 4px;
+  transition: color 120ms ease;
+}
+
+.ex-title-link:hover {
+  color: var(--yt-red);
+}
+
+.ex-title-link:hover .ex-title-text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.ex-yt-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--yt-red);
+  margin-inline-start: 0.36rem;
+  vertical-align: -0.2em;
+  transition: transform 140ms ease;
+}
+
+.ex-yt-inline svg {
+  display: block;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.ex-title-link:hover .ex-yt-inline {
+  transform: scale(1.08);
+}
+
+.exercise-name {
+  font-size: 0.98rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+  line-height: 1.3;
 }
 
 /* Effort Intensity Pills */
@@ -744,7 +853,7 @@ h1, h2 {
 }
 
 .ex-specs {
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -752,29 +861,206 @@ h1, h2 {
 .ex-actions {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.ex-actions .icon-btn {
+  inline-size: 32px;
+  block-size: 32px;
 }
 
 .ex-timer-pill {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--accent-court);
-  margin-inline-end: 0.15rem;
+  margin-inline-end: 0.1rem;
+}
+
+/* Gear / Material & Optional Load Chips */
+.ex-gear-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.gear-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 0.14rem 0.46rem;
+  border-radius: 6px;
+  line-height: 1.3;
+  max-inline-size: 100%;
+}
+
+.gear-chip--bw {
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+
+.gear-chip--req {
+  color: #92400E;
+  background: #FEF3C7;
+  border: 1px solid rgba(180, 83, 9, 0.2);
+}
+
+.gear-chip--req.is-owned {
+  color: var(--ink-primary);
+  background: #E8EEF5;
+  border-color: var(--border-strong);
+}
+
+.gear-chip--load {
+  color: var(--ink-secondary);
+  background: #FFFFFF;
+  border: 1px solid var(--border-strong);
+}
+
+.gear-chip--load.is-owned {
+  color: var(--status-optimal);
+  background: var(--status-optimal-bg);
+  border-color: rgba(14, 124, 85, 0.28);
+}
+
+/* Muscle Focus Chips */
+.ex-muscle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.26rem;
+}
+
+.muscle-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: var(--bg-subtle);
+  padding: 0.13rem 0.44rem;
+  border-radius: 6px;
+  line-height: 1.3;
+}
+
+.muscle-tag--sec {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.muscle-dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--muscle-primary);
+  flex-shrink: 0;
+}
+
+.muscle-dot--sec {
+  background: var(--muscle-secondary);
 }
 
 .ex-cue {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--ink-secondary);
   background: var(--bg-subtle);
   padding: 0.45rem 0.65rem;
   border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
 }
 
 .ex-cue[hidden] {
   display: none;
+}
+
+/* Dialog Muscle & Gear Chip Pickers */
+.picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.picker-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: #FFFFFF;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.24rem 0.55rem;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.picker-chip:hover {
+  border-color: var(--ink-secondary);
+  color: var(--ink-primary);
+}
+
+.picker-chip.is-selected {
+  background: var(--accent-court);
+  border-color: var(--accent-court);
+  color: #FFFFFF;
+}
+
+.picker-chip.is-selected-muscle {
+  background: var(--muscle-primary);
+  border-color: var(--muscle-primary);
+  color: #FFFFFF;
+}
+
+/* Compact Mobile Adjustments for Zero Overflow */
+@media (max-width: 480px) {
+  .exercise-row {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+
+  .ex-placard {
+    padding: 0.5rem 0.28rem 0.45rem;
+  }
+
+  .body-svg {
+    max-inline-size: 62px;
+  }
+
+  .ex-body {
+    padding: 0.62rem 0.68rem;
+    gap: 0.4rem;
+  }
+
+  .ex-actions .icon-btn {
+    inline-size: 30px;
+    block-size: 30px;
+  }
+
+  .ex-title-link,
+  .exercise-name {
+    font-size: 0.93rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .exercise-row {
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+
+  .body-svg {
+    max-inline-size: 54px;
+  }
+
+  .ex-placard-lbl {
+    font-size: 0.56rem;
+  }
 }
 
 /* Set Tap Buttons */
@@ -1410,6 +1696,20 @@ h1, h2 {
   font-size: 0.78rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.history-notes {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  margin-block-start: 0.1rem;
+  overflow-wrap: anywhere;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-shrink: 0;
 }
 
 .empty-state {
@@ -2367,6 +2667,11 @@ dialog::backdrop {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--ink-secondary);
+}
+
+.field-hint {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
 }
 
 .field input,

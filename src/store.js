@@ -54,17 +54,64 @@ function ensureDataFile(user) {
   return readData(user);
 }
 
+const VALID_MUSCLES = [
+  'quads', 'glutes', 'hamstrings', 'calves', 'tibialis',
+  'ankles', 'hipFlexors', 'adductors', 'core', 'lowerBack',
+  'upperBack', 'shoulders', 'chest'
+];
+const VALID_EQUIPMENT_IDS = DEFAULT_PROGRAM.equipment.map(e => e.id);
+
+function sanitizeMuscles(raw, fallback = { primary: [], secondary: [] }) {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      primary: Array.isArray(fallback?.primary) ? [...fallback.primary] : [],
+      secondary: Array.isArray(fallback?.secondary) ? [...fallback.secondary] : []
+    };
+  }
+  const primary = Array.isArray(raw.primary)
+    ? [...new Set(raw.primary.filter(m => VALID_MUSCLES.includes(m)))]
+    : [];
+  const primarySet = new Set(primary);
+  const secondary = Array.isArray(raw.secondary)
+    ? [...new Set(raw.secondary.filter(m => VALID_MUSCLES.includes(m) && !primarySet.has(m)))]
+    : [];
+  return { primary, secondary };
+}
+
+function sanitizeEquipmentIdList(raw, fallback = []) {
+  if (!Array.isArray(raw)) {
+    return Array.isArray(fallback) ? [...fallback] : [];
+  }
+  return [...new Set(raw.filter(id => VALID_EQUIPMENT_IDS.includes(id)))];
+}
+
 function backfillEfforts(workouts) {
   const defaultMap = new Map();
   for (const w of DEFAULT_PROGRAM.workouts) {
     for (const ex of w.exercises) {
-      defaultMap.set(ex.id, ex.effort || 'controlled');
+      defaultMap.set(ex.id, ex);
     }
   }
   for (const w of workouts) {
     for (const ex of w.exercises || []) {
+      const def = defaultMap.get(ex.id);
       if (!ex.effort) {
-        ex.effort = defaultMap.get(ex.id) || 'controlled';
+        ex.effort = def?.effort || 'controlled';
+      }
+      if (!ex.muscles || typeof ex.muscles !== 'object') {
+        ex.muscles = sanitizeMuscles(def?.muscles);
+      } else {
+        ex.muscles = sanitizeMuscles(ex.muscles);
+      }
+      if (!Array.isArray(ex.requiredEquipment)) {
+        ex.requiredEquipment = sanitizeEquipmentIdList(def?.requiredEquipment);
+      } else {
+        ex.requiredEquipment = sanitizeEquipmentIdList(ex.requiredEquipment);
+      }
+      if (!Array.isArray(ex.optionalLoad)) {
+        ex.optionalLoad = sanitizeEquipmentIdList(def?.optionalLoad);
+      } else {
+        ex.optionalLoad = sanitizeEquipmentIdList(ex.optionalLoad);
       }
     }
   }
@@ -380,10 +427,10 @@ function computeTrainingLoad(data) {
   const totalSessions7 = plyoSessions7 + basketballSessions7;
 
   const avgRpe7 = recent7.length > 0
-    ? Number((recent7.reduce((sum, s) => sum + (s.rpe || 6), 0) / recent7.length).toFixed(1))
+    ? Number((recent7.reduce((sum, s) => sum + (Number.isFinite(Number(s.rpe)) ? Number(s.rpe) : 6), 0) / recent7.length).toFixed(1))
     : null;
   const avgSoreness7 = recent7.length > 0
-    ? Number((recent7.reduce((sum, s) => sum + (s.kneeSoreness || 2), 0) / recent7.length).toFixed(1))
+    ? Number((recent7.reduce((sum, s) => sum + (Number.isFinite(Number(s.kneeSoreness)) ? Number(s.kneeSoreness) : 2), 0) / recent7.length).toFixed(1))
     : null;
 
   // Check consecutive days with plyo or basketball jumping in the last 7 days
@@ -572,6 +619,8 @@ function addSession(user, payload) {
     ? exerciseLogs.reduce((sum, e) => sum + e.contacts, 0)
     : Math.max(0, Math.round(Number(payload.totalContacts) || 0));
 
+  const rawRpe = Number(payload.rpe);
+  const rawSoreness = Number(payload.kneeSoreness);
   const session = {
     id: crypto.randomUUID(),
     workoutId: String(payload.workoutId || 'custom'),
@@ -580,8 +629,8 @@ function addSession(user, payload) {
     completedAt: payload.completedAt || new Date().toISOString(),
     durationSeconds,
     totalContacts,
-    rpe: Math.min(10, Math.max(1, Number(payload.rpe) || 7)),
-    kneeSoreness: Math.min(10, Math.max(0, Number(payload.kneeSoreness) || 2)),
+    rpe: Math.min(10, Math.max(1, Number.isFinite(rawRpe) ? rawRpe : 7)),
+    kneeSoreness: Math.min(10, Math.max(0, Number.isFinite(rawSoreness) ? rawSoreness : 2)),
     notes: String(payload.notes || '').slice(0, 500),
     exerciseLogs
   };
@@ -589,6 +638,64 @@ function addSession(user, payload) {
   data.sessions.unshift(session);
   writeDataAtomic(user, data);
   return { session, state: getFullState(user) };
+}
+
+function updateSession(user, id, patch) {
+  const data = ensureDataFile(user);
+  const session = data.sessions.find(s => s.id === id);
+  if (!session) return null;
+
+  if (typeof patch.workoutId === 'string' && patch.workoutId.trim()) {
+    const workout = data.workouts.find(w => w.id === patch.workoutId);
+    if (workout) {
+      session.workoutId = workout.id;
+      session.workoutCode = workout.code;
+      session.workoutTitle = workout.title;
+    }
+  }
+
+  if (patch.durationSeconds !== undefined) {
+    const dur = Number(patch.durationSeconds);
+    if (Number.isFinite(dur)) {
+      session.durationSeconds = Math.max(60, Math.min(24 * 60 * 60, Math.round(dur)));
+    }
+  }
+
+  if (patch.totalContacts !== undefined) {
+    const contacts = Number(patch.totalContacts);
+    if (Number.isFinite(contacts)) {
+      session.totalContacts = Math.max(0, Math.min(2000, Math.round(contacts)));
+    }
+  }
+
+  if (patch.rpe !== undefined) {
+    const rpe = Number(patch.rpe);
+    if (Number.isFinite(rpe)) {
+      session.rpe = Math.min(10, Math.max(1, rpe));
+    }
+  }
+
+  if (patch.kneeSoreness !== undefined) {
+    const soreness = Number(patch.kneeSoreness);
+    if (Number.isFinite(soreness)) {
+      session.kneeSoreness = Math.min(10, Math.max(0, soreness));
+    }
+  }
+
+  if (typeof patch.notes === 'string') {
+    session.notes = patch.notes.trim().slice(0, 500);
+  }
+
+  if (typeof patch.completedAt === 'string' && patch.completedAt.trim()) {
+    const dt = new Date(patch.completedAt);
+    if (Number.isFinite(dt.getTime())) {
+      session.completedAt = dt.toISOString();
+      data.sessions.sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+    }
+  }
+
+  writeDataAtomic(user, data);
+  return getFullState(user);
 }
 
 function deleteSession(user, id) {
@@ -632,6 +739,15 @@ function updateExercise(user, workoutId, exerciseId, patch) {
   if (typeof patch.cues === 'string') {
     exercise.cues = patch.cues.trim().slice(0, 400);
   }
+  if (patch.muscles !== undefined) {
+    exercise.muscles = sanitizeMuscles(patch.muscles, exercise.muscles);
+  }
+  if (patch.requiredEquipment !== undefined) {
+    exercise.requiredEquipment = sanitizeEquipmentIdList(patch.requiredEquipment, exercise.requiredEquipment);
+  }
+  if (patch.optionalLoad !== undefined) {
+    exercise.optionalLoad = sanitizeEquipmentIdList(patch.optionalLoad, exercise.optionalLoad);
+  }
 
   writeDataAtomic(user, data);
   return getFullState(user);
@@ -654,6 +770,9 @@ function addExercise(user, workoutId, payload) {
     reps: String(payload.reps || '5 reps').trim().slice(0, 60),
     restSec: Math.max(0, Math.min(600, Math.round(Number(payload.restSec) || 90))),
     contacts: Math.max(0, Math.min(200, Math.round(Number(payload.contacts) || 0))),
+    muscles: sanitizeMuscles(payload.muscles),
+    requiredEquipment: sanitizeEquipmentIdList(payload.requiredEquipment),
+    optionalLoad: sanitizeEquipmentIdList(payload.optionalLoad),
     cues: String(payload.cues || '').trim().slice(0, 400),
     link
   };
@@ -842,6 +961,7 @@ function setBasketballWeekCancelled(user, dateOrWeekStart, cancelled) {
 module.exports = {
   getFullState,
   addSession,
+  updateSession,
   deleteSession,
   updateExercise,
   addExercise,

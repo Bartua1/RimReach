@@ -199,6 +199,14 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 201, result);
       }
 
+      if (req.method === 'PATCH' && pathname.startsWith('/api/sessions/')) {
+        const id = decodeURIComponent(pathname.slice('/api/sessions/'.length));
+        const body = await readJsonBody(req);
+        const state = store.updateSession(user, id, body);
+        if (!state) return sendJson(res, 404, { error: 'Session not found' });
+        return sendJson(res, 200, state);
+      }
+
       if (req.method === 'DELETE' && pathname.startsWith('/api/sessions/')) {
         const id = decodeURIComponent(pathname.slice('/api/sessions/'.length));
         return sendJson(res, 200, store.deleteSession(user, id));

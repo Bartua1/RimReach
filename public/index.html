@@ -475,12 +475,14 @@
 
         <div class="field-row">
           <div class="field">
-            <label for="finish-rpe">Effort (1–10)</label>
+            <label for="finish-rpe">Effort / RPE (1–10)</label>
             <input id="finish-rpe" name="rpe" type="number" min="1" max="10" value="7" required>
+            <span class="field-hint">Overall muscle &amp; session effort</span>
           </div>
           <div class="field">
-            <label for="finish-soreness">Knee Feel (0–10)</label>
+            <label for="finish-soreness">Knee Pain / Soreness (0–10)</label>
             <input id="finish-soreness" name="kneeSoreness" type="number" min="0" max="10" value="2" required>
+            <span class="field-hint">0 = no pain, 10 = sharp pain</span>
           </div>
         </div>
 
@@ -493,6 +495,65 @@
       <div class="dialog-actions">
         <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
         <button type="submit" value="save" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: Edit Previous Session -->
+  <dialog id="dialog-edit-session" closedby="any" aria-labelledby="edit-session-title">
+    <form method="dialog" class="dialog-form" id="form-edit-session">
+      <div class="dialog-head">
+        <h1 id="edit-session-title">Edit Session</h1>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
+      </div>
+
+      <div class="dialog-body">
+        <input type="hidden" id="edit-session-id">
+
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-session-workout">Session</label>
+            <select id="edit-session-workout" name="workoutId"></select>
+          </div>
+          <div class="field">
+            <label for="edit-session-date">Date</label>
+            <input id="edit-session-date" name="date" type="date" required>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-session-minutes">Minutes</label>
+            <input id="edit-session-minutes" name="durationMinutes" type="number" min="1" max="240" required>
+          </div>
+          <div class="field">
+            <label for="edit-session-contacts">Contacts</label>
+            <input id="edit-session-contacts" name="totalContacts" type="number" min="0" max="2000" required>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-session-rpe">Effort / RPE (1–10)</label>
+            <input id="edit-session-rpe" name="rpe" type="number" min="1" max="10" required>
+            <span class="field-hint">Overall muscle &amp; session effort</span>
+          </div>
+          <div class="field">
+            <label for="edit-session-soreness">Knee Pain / Soreness (0–10)</label>
+            <input id="edit-session-soreness" name="kneeSoreness" type="number" min="0" max="10" required autofocus>
+            <span class="field-hint">0 = no pain, 10 = sharp pain</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="edit-session-notes">Notes</label>
+          <textarea id="edit-session-notes" name="notes" rows="2"></textarea>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary">Save Changes</button>
       </div>
     </form>
   </dialog>
@@ -543,6 +604,21 @@
             <label for="edit-ex-rest">Rest (s)</label>
             <input id="edit-ex-rest" type="number" min="0" max="600" required>
           </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Primary Muscles</span>
+          <div class="picker-chips" id="edit-ex-muscles" role="group" aria-label="Primary muscles"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Required Gear</span>
+          <div class="picker-chips" id="edit-ex-req-gear" role="group" aria-label="Required gear"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Optional Load</span>
+          <div class="picker-chips" id="edit-ex-opt-load" role="group" aria-label="Optional load"></div>
         </div>
 
         <div class="field">
@@ -601,6 +677,21 @@
             <label for="add-ex-rest">Rest (s)</label>
             <input id="add-ex-rest" type="number" min="0" max="600" value="90" required>
           </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Primary Muscles</span>
+          <div class="picker-chips" id="add-ex-muscles" role="group" aria-label="Primary muscles"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Required Gear</span>
+          <div class="picker-chips" id="add-ex-req-gear" role="group" aria-label="Required gear"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Optional Load</span>
+          <div class="picker-chips" id="add-ex-opt-load" role="group" aria-label="Optional load"></div>
         </div>
 
         <div class="field-row">
