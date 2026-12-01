@@ -13,6 +13,59 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <div class="app-loader" id="app-loader" role="status" aria-live="polite">
+    <div class="app-loader-stack">
+      <svg class="app-loader-svg" viewBox="0 0 210 185" aria-hidden="true">
+        <line x1="18" y1="168" x2="192" y2="168" stroke="#E6EAF0" stroke-width="2" stroke-linecap="round"></line>
+        <ellipse class="app-loader-ripple" cx="48" cy="168" rx="18" ry="5" fill="none" stroke="#D94F18" stroke-width="2"></ellipse>
+        <ellipse class="app-loader-shadow" cx="0" cy="168" rx="16" ry="4" fill="#141B29"></ellipse>
+
+        <rect x="170" y="38" width="7" height="54" rx="3.5" fill="#CBD3DF"></rect>
+        <rect x="163" y="73" width="9" height="4.5" rx="2" fill="#94A3B8"></rect>
+
+        <g class="app-loader-hoop-flex">
+          <ellipse cx="136" cy="76" rx="24" ry="5.5" fill="none" stroke="#BD4110" stroke-width="3.4"></ellipse>
+          <g class="app-loader-net" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" fill="none">
+            <path d="M115 78 L122 115"></path>
+            <path d="M125 80 L129 117"></path>
+            <path d="M136 81 L136 118"></path>
+            <path d="M147 80 L143 117"></path>
+            <path d="M157 78 L150 115"></path>
+            <path d="M117 89 L155 89" stroke-opacity="0.7"></path>
+            <path d="M120 101 L152 101" stroke-opacity="0.7"></path>
+            <path d="M123 113 L149 113" stroke-opacity="0.8"></path>
+          </g>
+        </g>
+
+        <g class="app-loader-pos">
+          <g class="app-loader-squash">
+            <g class="app-loader-spin">
+              <circle cx="0" cy="0" r="14" fill="#D94F18"></circle>
+              <clipPath id="app-loader-ball-clip"><circle cx="0" cy="0" r="14"></circle></clipPath>
+              <g clip-path="url(#app-loader-ball-clip)" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round">
+                <line x1="0" y1="-15" x2="0" y2="15"></line>
+                <line x1="-15" y1="0" x2="15" y2="0"></line>
+                <path d="M-10 -11 C-3 -4 -3 4 -10 11"></path>
+                <path d="M10 -11 C3 -4 3 4 10 11"></path>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <g class="app-loader-hoop-flex">
+          <path d="M112 76 A24 5.5 0 0 0 160 76" fill="none" stroke="#D94F18" stroke-width="4.2" stroke-linecap="round"></path>
+        </g>
+        <g class="app-loader-sparks" stroke="#D94F18" stroke-width="2.2" stroke-linecap="round">
+          <line x1="106" y1="68" x2="98" y2="62"></line>
+          <line x1="104" y1="80" x2="95" y2="83"></line>
+          <line x1="164" y1="65" x2="171" y2="58"></line>
+        </g>
+      </svg>
+      <div class="app-loader-wordmark" aria-hidden="true">RimReach</div>
+      <span class="visually-hidden">Loading RimReach…</span>
+    </div>
+  </div>
+
   <a href="#main-heading" class="skip-link visually-hidden">Skip to content</a>
 
   <div class="app-shell">
@@ -92,6 +145,7 @@
         </div>
       </section>
 
+      <div class="views-stage" id="views-stage">
       <!-- VIEW: TRAIN -->
       <section class="view-panel" id="view-train" data-panel="train">
         <div class="segmented-bar" id="workout-selector" role="group" aria-label="Select workout day"></div>
@@ -117,8 +171,35 @@
 
         <div class="flat-block">
           <div class="block-head">
+            <div class="section-title-group">
+              <h2>Training Calendar</h2>
+              <span class="meta-inline" id="calendar-month-label"></span>
+            </div>
+            <div class="cal-nav" role="group" aria-label="Calendar navigation">
+              <button type="button" class="icon-btn icon-btn-sm" id="btn-cal-prev" aria-label="Previous month" title="Previous month">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cal-today">Today</button>
+              <button type="button" class="icon-btn icon-btn-sm" id="btn-cal-next" aria-label="Next month" title="Next month">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="cal-legend" aria-hidden="true">
+            <span class="cal-legend-item"><span class="cal-dot cal-dot-plyo"></span>Plyo</span>
+            <span class="cal-legend-item"><span class="cal-dot cal-dot-bball"></span>Basketball</span>
+            <span class="cal-legend-item"><span class="cal-dot cal-dot-cancelled"></span>Cancelled / Holiday</span>
+          </div>
+
+          <div class="calendar-grid" id="load-calendar-grid" role="grid" aria-label="Monthly training calendar"></div>
+          <div class="calendar-detail" id="load-calendar-detail"></div>
+        </div>
+
+        <div class="flat-block">
+          <div class="block-head">
             <h2>Last 14 Days</h2>
-            <span class="meta-inline">min / day</span>
+            <span class="meta-inline">min / day (plyo + basketball)</span>
           </div>
           <div class="bar-chart" id="volume-chart" role="img" aria-label="Training minutes over the last 14 days"></div>
         </div>
@@ -152,7 +233,7 @@
                   <th scope="col">Time</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody id="plan-weekly-split-body">
                 <tr><th scope="row">Mon</th><td>Day A — Two-Foot Elasticity</td><td>40m</td></tr>
                 <tr><th scope="row">Tue</th><td>Rest / Light Shootaround</td><td>0–30m</td></tr>
                 <tr><th scope="row">Wed</th><td>Day B — Unilateral Power</td><td>38m</td></tr>
@@ -217,6 +298,65 @@
 
         <div class="flat-block">
           <div class="block-head">
+            <div class="section-title-group">
+              <h2>Basketball Schedule</h2>
+              <span class="meta-inline" id="bball-schedule-summary"></span>
+            </div>
+            <label class="switch" title="Include recurring basketball practices in load">
+              <input type="checkbox" role="switch" id="bball-enabled" aria-label="Enable recurring basketball practices">
+            </label>
+          </div>
+          <p class="profile-hint">Recurring court practices automatically appear on your Load calendar and count toward weekly training load. Cancel any week or day for holidays to swap in normal plyo training.</p>
+
+          <form class="profile-form" id="form-bball-schedule">
+            <div class="field">
+              <span class="field-label">Practice Days</span>
+              <div class="weekday-picker" id="bball-weekday-picker" role="group" aria-label="Basketball practice days">
+                <button type="button" class="day-pill" data-bball-day="1" aria-pressed="false">Mon</button>
+                <button type="button" class="day-pill" data-bball-day="2" aria-pressed="false">Tue</button>
+                <button type="button" class="day-pill" data-bball-day="3" aria-pressed="false">Wed</button>
+                <button type="button" class="day-pill" data-bball-day="4" aria-pressed="false">Thu</button>
+                <button type="button" class="day-pill" data-bball-day="5" aria-pressed="false">Fri</button>
+                <button type="button" class="day-pill" data-bball-day="6" aria-pressed="false">Sat</button>
+                <button type="button" class="day-pill" data-bball-day="0" aria-pressed="false">Sun</button>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="bball-start-time">Start Time</label>
+                <input id="bball-start-time" type="time" value="20:00" required>
+              </div>
+              <div class="field">
+                <label for="bball-end-time">End Time</label>
+                <input id="bball-end-time" type="time" value="21:30" required>
+              </div>
+              <div class="field">
+                <label for="bball-contacts">Est. Contacts</label>
+                <input id="bball-contacts" type="number" min="0" max="300" step="5" value="90" required>
+              </div>
+            </div>
+
+            <div class="bball-form-footer">
+              <span class="meta-inline" id="bball-duration-preview"></span>
+              <button type="submit" class="btn btn-primary btn-sm">Save Schedule</button>
+            </div>
+          </form>
+
+          <div class="holiday-box" id="bball-holidays-box">
+            <div class="holiday-head">
+              <span class="field-label">Cancelled Weeks &amp; Holidays</span>
+              <div class="holiday-add-row">
+                <input type="date" id="bball-holiday-date" aria-label="Pick any date in the week to cancel">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-holiday-week">Cancel Week</button>
+              </div>
+            </div>
+            <div class="holiday-chips" id="bball-cancelled-list"></div>
+          </div>
+        </div>
+
+        <div class="flat-block">
+          <div class="block-head">
             <h2>Athlete Measurements</h2>
             <span class="meta-inline" id="profile-cm-preview"></span>
           </div>
@@ -248,30 +388,35 @@
         </div>
       </section>
       </div>
+      </div>
     </main>
 
-    <!-- Bottom Mobile Navigation -->
-    <nav class="mobile-nav" aria-label="Mobile navigation">
-      <button type="button" class="mobile-nav-btn is-active" data-view="train" aria-current="page">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
-        <span>Train</span>
-      </button>
-      <button type="button" class="mobile-nav-btn" data-view="load">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
-        <span>Load</span>
-      </button>
-      <button type="button" class="mobile-nav-btn" data-view="plan">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="8" y1="2" x2="8" y2="6"></line><line x1="16" y1="2" x2="16" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-        <span>Plan</span>
-      </button>
-      <button type="button" class="mobile-nav-btn" data-view="jump">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
-        <span>Jump</span>
-      </button>
-      <button type="button" class="mobile-nav-btn" data-view="profile">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-        <span>Profile</span>
-      </button>
+    <!-- Bottom Mobile Navigation (Floating Liquid Crystal Bar) -->
+    <div class="mobile-nav-backdrop" aria-hidden="true"></div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
+      <div class="mobile-nav-pill" id="mobile-nav-pill" aria-hidden="true"></div>
+      <div class="mobile-nav-items">
+        <button type="button" class="mobile-nav-btn is-active" data-view="train" aria-current="page">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+          <span>Train</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" data-view="load">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
+          <span>Load</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" data-view="plan">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="8" y1="2" x2="8" y2="6"></line><line x1="16" y1="2" x2="16" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>Plan</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" data-view="jump">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+          <span>Jump</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" data-view="profile">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <span>Profile</span>
+        </button>
+      </div>
     </nav>
   </div>
 
@@ -555,6 +700,9 @@
       </div>
     </form>
   </dialog>
+
+  <!-- Full-screen Rest Complete "GO" Overlay -->
+  <div id="rest-go-overlay" class="rest-go-overlay" role="status" aria-live="assertive" aria-atomic="true" hidden></div>
 
   <script src="/app.js" defer></script>
 </body>

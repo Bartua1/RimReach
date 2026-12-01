@@ -237,6 +237,21 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, store.updateSettings(user, body));
       }
 
+      if (req.method === 'PATCH' && pathname === '/api/basketball-schedule') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, store.updateBasketballSchedule(user, body));
+      }
+
+      if (req.method === 'POST' && pathname === '/api/basketball-schedule/cancel-date') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, store.setBasketballDateCancelled(user, body.date, Boolean(body.cancelled)));
+      }
+
+      if (req.method === 'POST' && pathname === '/api/basketball-schedule/cancel-week') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, store.setBasketballWeekCancelled(user, body.weekStart || body.date, Boolean(body.cancelled)));
+      }
+
       if (req.method === 'POST' && pathname === '/api/equipment') {
         const body = await readJsonBody(req);
         return sendJson(res, 201, store.addEquipment(user, body));

@@ -13,6 +13,86 @@ const DEFAULT_PROGRAM = {
     optimalWeeklyContactsMax: 300,
     overtrainingWeeklyContacts: 360
   },
+  basketballSchedule: {
+    enabled: true,
+    label: 'Basketball Practice',
+    days: [2, 4], // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+    startTime: '20:00',
+    endTime: '21:30',
+    estimatedContacts: 90,
+    cancelledDates: [],
+    cancelledWeeks: []
+  },
+  equipment: [
+    {
+      id: 'weighted-vest',
+      name: 'Weighted Vest',
+      category: 'load',
+      owned: true,
+      custom: false,
+      config: {
+        label: 'Domyos 6–10 kg',
+        baseKg: 6,
+        plateKg: 1,
+        plateCount: 4
+      },
+      notes: '6 kg base vest + 4 × 1 kg removable plates'
+    },
+    {
+      id: 'resistance-band',
+      name: 'Resistance Band',
+      category: 'band',
+      owned: false,
+      custom: false,
+      config: null,
+      notes: 'Heavy band for Spanish squats, warm-ups & tendon work'
+    },
+    {
+      id: 'dumbbells',
+      name: 'Dumbbells',
+      category: 'load',
+      owned: false,
+      custom: false,
+      config: null,
+      notes: 'For Bulgarian split squats, single-leg RDLs & calf raises'
+    },
+    {
+      id: 'plyo-box',
+      name: 'Plyo Box / Sturdy Bench',
+      category: 'surface',
+      owned: false,
+      custom: false,
+      config: null,
+      notes: 'For box jumps, low-box depth jumps & split squats'
+    },
+    {
+      id: 'basketball',
+      name: 'Basketball & Hoop',
+      category: 'court',
+      owned: false,
+      custom: false,
+      config: null,
+      notes: 'For max approach rim touches & pickup runs'
+    },
+    {
+      id: 'pullup-bar',
+      name: 'Pull-up Bar',
+      category: 'other',
+      owned: false,
+      custom: false,
+      config: null,
+      notes: 'For hanging knee raises & core work'
+    },
+    {
+      id: 'weight-plates',
+      name: 'Weight Plates / Kettlebell',
+      category: 'load',
+      owned: false,
+      custom: false,
+      config: null,
+      notes: 'Extra load for squats, hinges & calf raises'
+    }
+  ],
   phases: [
     {
       id: 'phase-1',

@@ -29,6 +29,7 @@ function createInitialData() {
   return {
     currentPhaseId: 'phase-1',
     athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile },
+    basketballSchedule: structuredClone(DEFAULT_PROGRAM.basketballSchedule),
     equipment: structuredClone(DEFAULT_PROGRAM.equipment),
     workouts: structuredClone(DEFAULT_PROGRAM.workouts),
     sessions: [],
@@ -127,6 +128,165 @@ function backfillEquipment(savedEquipment) {
   return merged;
 }
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_STR_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+function toLocalDateKey(dateInput) {
+  const d = new Date(dateInput);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseDateKey(dateKey) {
+  if (!DATE_KEY_RE.test(String(dateKey || ''))) return null;
+  const [y, m, d] = String(dateKey).split('-').map(Number);
+  const dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  return dt;
+}
+
+function getWeekStartKey(dateKey) {
+  const dt = parseDateKey(dateKey);
+  if (!dt) return null;
+  const offsetToMonday = (dt.getDay() + 6) % 7;
+  dt.setDate(dt.getDate() - offsetToMonday);
+  return toLocalDateKey(dt);
+}
+
+function getWeekDateKeys(weekStartKey) {
+  const start = parseDateKey(weekStartKey);
+  if (!start) return [];
+  const keys = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i, 12, 0, 0, 0);
+    keys.push(toLocalDateKey(d));
+  }
+  return keys;
+}
+
+function parseTimeMinutes(timeStr) {
+  const m = TIME_STR_RE.exec(String(timeStr || '').trim());
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function getScheduleDurationMinutes(schedule) {
+  const startMin = parseTimeMinutes(schedule?.startTime);
+  const endMin = parseTimeMinutes(schedule?.endTime);
+  if (startMin === null || endMin === null || endMin <= startMin) return 90;
+  return Math.max(15, Math.min(300, endMin - startMin));
+}
+
+function sanitizeBasketballSchedule(raw) {
+  const def = DEFAULT_PROGRAM.basketballSchedule;
+  if (!raw || typeof raw !== 'object') {
+    return structuredClone(def);
+  }
+  const enabled = raw.enabled !== undefined ? Boolean(raw.enabled) : def.enabled;
+  const label = typeof raw.label === 'string' && raw.label.trim()
+    ? raw.label.trim().slice(0, 80)
+    : def.label;
+  const days = Array.isArray(raw.days)
+    ? [...new Set(raw.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
+    : [...def.days];
+
+  let startTime = TIME_STR_RE.test(String(raw.startTime || '')) ? String(raw.startTime) : def.startTime;
+  let endTime = TIME_STR_RE.test(String(raw.endTime || '')) ? String(raw.endTime) : def.endTime;
+  if (parseTimeMinutes(endTime) <= parseTimeMinutes(startTime)) {
+    startTime = def.startTime;
+    endTime = def.endTime;
+  }
+
+  const rawContacts = Number(raw.estimatedContacts);
+  const estimatedContacts = Number.isFinite(rawContacts)
+    ? Math.max(0, Math.min(300, Math.round(rawContacts)))
+    : def.estimatedContacts;
+
+  const cancelledDates = Array.isArray(raw.cancelledDates)
+    ? [...new Set(raw.cancelledDates.map(String).filter(k => parseDateKey(k) !== null))].sort()
+    : [];
+
+  const cancelledWeeks = Array.isArray(raw.cancelledWeeks)
+    ? [...new Set(raw.cancelledWeeks.map(k => getWeekStartKey(String(k))).filter(Boolean))].sort()
+    : [];
+
+  return {
+    enabled,
+    label,
+    days,
+    startTime,
+    endTime,
+    estimatedContacts,
+    cancelledDates,
+    cancelledWeeks
+  };
+}
+
+function isBasketballDateCancelled(schedule, dateKey) {
+  if (!schedule) return false;
+  if (Array.isArray(schedule.cancelledDates) && schedule.cancelledDates.includes(dateKey)) {
+    return true;
+  }
+  const weekStart = getWeekStartKey(dateKey);
+  if (weekStart && Array.isArray(schedule.cancelledWeeks) && schedule.cancelledWeeks.includes(weekStart)) {
+    return true;
+  }
+  return false;
+}
+
+function getCompletedBasketballSessionsInRange(data, startMs, endMs) {
+  const schedule = sanitizeBasketballSchedule(data.basketballSchedule);
+  if (!schedule.enabled || schedule.days.length === 0) return [];
+
+  const durationMinutes = getScheduleDurationMinutes(schedule);
+  const endMinOfDay = parseTimeMinutes(schedule.endTime) ?? (21 * 60 + 30);
+  const endHour = Math.floor(endMinOfDay / 60);
+  const endMinute = endMinOfDay % 60;
+
+  // Avoid double-counting if user manually logged a Court/Pickup session on the same date
+  const manualCourtDates = new Set(
+    (data.sessions || [])
+      .filter(s => s.workoutId === 'day-pickup')
+      .map(s => toLocalDateKey(s.completedAt))
+  );
+
+  const results = [];
+  const startDay = new Date(startMs);
+  startDay.setHours(12, 0, 0, 0);
+  startDay.setDate(startDay.getDate() - 1);
+
+  const endDay = new Date(endMs);
+  endDay.setHours(12, 0, 0, 0);
+  endDay.setDate(endDay.getDate() + 1);
+
+  for (let d = new Date(startDay); d <= endDay; d.setDate(d.getDate() + 1)) {
+    if (!schedule.days.includes(d.getDay())) continue;
+    const dateKey = toLocalDateKey(d);
+    if (isBasketballDateCancelled(schedule, dateKey)) continue;
+    if (manualCourtDates.has(dateKey)) continue;
+
+    const sessionEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), endHour, endMinute, 0, 0);
+    const sessionEndMs = sessionEnd.getTime();
+    if (sessionEndMs < startMs || sessionEndMs > endMs) continue;
+
+    results.push({
+      id: `bball-${dateKey}`,
+      dateKey,
+      workoutId: 'basketball-practice',
+      workoutCode: 'Basketball',
+      workoutTitle: schedule.label,
+      completedAt: sessionEnd.toISOString(),
+      durationSeconds: durationMinutes * 60,
+      totalContacts: schedule.estimatedContacts,
+      isScheduledBasketball: true
+    });
+  }
+
+  return results;
+}
+
 function readData(user) {
   const userFile = getUserDataFile(user);
   try {
@@ -136,9 +296,11 @@ function readData(user) {
       ? backfillEfforts(parsed.workouts)
       : structuredClone(DEFAULT_PROGRAM.workouts);
     const equipment = backfillEquipment(parsed.equipment);
+    const basketballSchedule = sanitizeBasketballSchedule(parsed.basketballSchedule);
     return {
       currentPhaseId: parsed.currentPhaseId || 'phase-1',
       athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile, ...(parsed.athleteProfile || {}) },
+      basketballSchedule,
       equipment,
       workouts,
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
@@ -169,10 +331,28 @@ function computeTrainingLoad(data) {
   const recent7 = data.sessions.filter(s => (now - new Date(s.completedAt).getTime()) <= sevenDaysMs);
   const recent28 = data.sessions.filter(s => (now - new Date(s.completedAt).getTime()) <= twentyEightDaysMs);
 
-  const weeklyMinutes = Math.round(recent7.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60);
-  const weeklyContacts = recent7.reduce((sum, s) => sum + (s.totalContacts || 0), 0);
-  const plyoSessions7 = recent7.filter(s => s.workoutId !== 'day-pickup').length;
-  const totalSessions7 = recent7.length;
+  const bball7 = getCompletedBasketballSessionsInRange(data, now - sevenDaysMs, now);
+  const bball28 = getCompletedBasketballSessionsInRange(data, now - twentyEightDaysMs, now);
+
+  const plyoRecent7 = recent7.filter(s => s.workoutId !== 'day-pickup');
+  const pickupRecent7 = recent7.filter(s => s.workoutId === 'day-pickup');
+
+  const plyoMinutes7 = Math.round(plyoRecent7.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60);
+  const basketballMinutes7 = Math.round(
+    (pickupRecent7.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) +
+      bball7.reduce((sum, s) => sum + (s.durationSeconds || 0), 0)) / 60
+  );
+  const weeklyMinutes = plyoMinutes7 + basketballMinutes7;
+
+  const plyoContacts7 = plyoRecent7.reduce((sum, s) => sum + (s.totalContacts || 0), 0);
+  const basketballContacts7 =
+    pickupRecent7.reduce((sum, s) => sum + (s.totalContacts || 0), 0) +
+    bball7.reduce((sum, s) => sum + (s.totalContacts || 0), 0);
+  const weeklyContacts = plyoContacts7 + basketballContacts7;
+
+  const plyoSessions7 = plyoRecent7.length;
+  const basketballSessions7 = pickupRecent7.length + bball7.length;
+  const totalSessions7 = plyoSessions7 + basketballSessions7;
 
   const avgRpe7 = recent7.length > 0
     ? Number((recent7.reduce((sum, s) => sum + (s.rpe || 6), 0) / recent7.length).toFixed(1))
@@ -181,10 +361,11 @@ function computeTrainingLoad(data) {
     ? Number((recent7.reduce((sum, s) => sum + (s.kneeSoreness || 2), 0) / recent7.length).toFixed(1))
     : null;
 
-  // Check consecutive days with plyo/jumping in the last 7 days
-  const uniqueDayKeys = [...new Set(
-    recent7.map(s => new Date(s.completedAt).toISOString().slice(0, 10))
-  )].sort();
+  // Check consecutive days with plyo or basketball jumping in the last 7 days
+  const uniqueDayKeys = [...new Set([
+    ...recent7.map(s => toLocalDateKey(s.completedAt)),
+    ...bball7.map(s => s.dateKey)
+  ])].sort();
 
   let maxConsecutiveDays = 0;
   let streak = 0;
@@ -192,8 +373,8 @@ function computeTrainingLoad(data) {
     if (i === 0) {
       streak = 1;
     } else {
-      const prev = new Date(uniqueDayKeys[i - 1]).getTime();
-      const curr = new Date(uniqueDayKeys[i]).getTime();
+      const prev = parseDateKey(uniqueDayKeys[i - 1]).getTime();
+      const curr = parseDateKey(uniqueDayKeys[i]).getTime();
       const diffDays = Math.round((curr - prev) / (24 * 60 * 60 * 1000));
       streak = diffDays === 1 ? streak + 1 : 1;
     }
@@ -201,21 +382,32 @@ function computeTrainingLoad(data) {
   }
 
   // Acute:Chronic workload ratio (7-day minutes vs 28-day weekly average)
-  const chronicWeeklyMinutes = recent28.length > 0
-    ? Math.round((recent28.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60) / 4)
-    : 0;
+  const total28Minutes =
+    (recent28.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) +
+      bball28.reduce((sum, s) => sum + (s.durationSeconds || 0), 0)) / 60;
+  const chronicWeeklyMinutes = total28Minutes > 0 ? Math.round(total28Minutes / 4) : 0;
 
   const profile = data.athleteProfile || DEFAULT_PROGRAM.athleteProfile;
+  // Adjust ceilings for scheduled basketball volume so normal 2x90m practice + 2-3 plyo stays in optimal zone
+  const scheduledBballMins7 = Math.round(bball7.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60);
+  const scheduledBballContacts7 = bball7.reduce((sum, s) => sum + (s.totalContacts || 0), 0);
+  const effectiveOptimalMinutesMax = profile.optimalWeeklyMinutesMax + Math.round(scheduledBballMins7 * 0.75);
+  const effectiveOvertrainingMinutes = profile.overtrainingWeeklyMinutes + Math.round(scheduledBballMins7 * 0.75);
+  const effectiveOptimalContactsMax = profile.optimalWeeklyContactsMax + Math.round(scheduledBballContacts7 * 0.5);
+  const effectiveOvertrainingContacts = profile.overtrainingWeeklyContacts + Math.round(scheduledBballContacts7 * 0.5);
+
   const reasons = [];
   let status = 'optimal';
   let label = 'Optimal Training Zone';
-  let recommendation = 'Great balance of explosive stimulus and tendon recovery. Keep resting 48 hours between plyo days.';
+  let recommendation = basketballSessions7 > 0
+    ? 'Good balance of basketball practice and explosive plyo work. Keep 48h between hard jump days.'
+    : 'Great balance of explosive stimulus and tendon recovery. Keep resting 48 hours between plyo days.';
 
   const overtrainingSignals = [];
-  if (weeklyMinutes > profile.overtrainingWeeklyMinutes) {
-    overtrainingSignals.push(`Weekly time (${weeklyMinutes} min) exceeds ${profile.overtrainingWeeklyMinutes} min ceiling`);
+  if (weeklyMinutes > effectiveOvertrainingMinutes) {
+    overtrainingSignals.push(`Weekly time (${weeklyMinutes} min) exceeds ${effectiveOvertrainingMinutes} min ceiling`);
   }
-  if (weeklyContacts > profile.overtrainingWeeklyContacts) {
+  if (weeklyContacts > effectiveOvertrainingContacts) {
     overtrainingSignals.push(`High jump volume (${weeklyContacts} contacts this week)`);
   }
   if (plyoSessions7 >= 5) {
@@ -225,14 +417,14 @@ function computeTrainingLoad(data) {
     overtrainingSignals.push(`Elevated knee/Achilles soreness (${avgSoreness7}/10)`);
   }
   if (maxConsecutiveDays >= 3) {
-    overtrainingSignals.push(`${maxConsecutiveDays} consecutive jumping days logged`);
+    overtrainingSignals.push(`${maxConsecutiveDays} consecutive jumping/court days logged`);
   }
 
   const cautionSignals = [];
-  if (weeklyMinutes > profile.optimalWeeklyMinutesMax && weeklyMinutes <= profile.overtrainingWeeklyMinutes) {
-    cautionSignals.push(`Weekly duration (${weeklyMinutes} min) is above the sweet spot (${profile.optimalWeeklyMinutesMax} min)`);
+  if (weeklyMinutes > effectiveOptimalMinutesMax && weeklyMinutes <= effectiveOvertrainingMinutes) {
+    cautionSignals.push(`Weekly duration (${weeklyMinutes} min) is above the sweet spot (${effectiveOptimalMinutesMax} min)`);
   }
-  if (weeklyContacts > profile.optimalWeeklyContactsMax && weeklyContacts <= profile.overtrainingWeeklyContacts) {
+  if (weeklyContacts > effectiveOptimalContactsMax && weeklyContacts <= effectiveOvertrainingContacts) {
     cautionSignals.push(`Ground contacts (${weeklyContacts}) are approaching the upper limit`);
   }
   if (plyoSessions7 === 4) {
@@ -242,7 +434,7 @@ function computeTrainingLoad(data) {
     cautionSignals.push(`Moderate tendon soreness (${avgSoreness7}/10)`);
   }
   if (maxConsecutiveDays === 2) {
-    cautionSignals.push('Back-to-back jumping days detected');
+    cautionSignals.push('Back-to-back jumping/court days detected');
   }
 
   if (overtrainingSignals.length > 0) {
@@ -254,7 +446,7 @@ function computeTrainingLoad(data) {
     status = 'caution';
     label = 'High Load — Monitor Knees';
     reasons.push(...cautionSignals);
-    recommendation = 'You are pushing hard. Make sure your next session has at least 48h rest beforehand and keep session time under 45 minutes.';
+    recommendation = 'You are pushing hard. Make sure your next plyo session has at least 48h rest from practice and keep session time under 45 minutes.';
   } else if (totalSessions7 === 0 || (plyoSessions7 < 2 && weeklyMinutes < profile.minWeeklyMinutes)) {
     status = 'undertraining';
     label = totalSessions7 === 0 ? 'Ready to Start Week' : 'Undertraining';
@@ -263,10 +455,17 @@ function computeTrainingLoad(data) {
       recommendation = 'Kick off with Day A (40 min). Aim for 2–3 focused plyo sessions per week to spark vertical jump adaptation.';
     } else {
       reasons.push(`Only ${totalSessions7} session (${weeklyMinutes} min) logged in the last 7 days`);
-      recommendation = `Aim for ${profile.minWeeklyMinutes}–${profile.optimalWeeklyMinutesMax} min across 2–3 weekly sessions for steady vertical progress.`;
+      recommendation = `Aim for ${profile.minWeeklyMinutes}–${effectiveOptimalMinutesMax} min across 2–3 weekly sessions for steady vertical progress.`;
     }
   } else {
-    reasons.push(`${totalSessions7} sessions (${weeklyMinutes} min, ${weeklyContacts} contacts) in the last 7 days`);
+    if (basketballSessions7 > 0 && plyoSessions7 === 0) {
+      reasons.push(`${basketballSessions7} basketball practice${basketballSessions7 > 1 ? 's' : ''} (${basketballMinutes7} min) logged; 0 plyo sessions`);
+      recommendation = 'Basketball practice is keeping your legs active. Add 1–2 short plyo sessions on non-practice days to push vertical jump gains.';
+    } else if (basketballSessions7 > 0) {
+      reasons.push(`${plyoSessions7} plyo (${plyoMinutes7}m) + ${basketballSessions7} basketball (${basketballMinutes7}m) in the last 7 days`);
+    } else {
+      reasons.push(`${totalSessions7} sessions (${weeklyMinutes} min, ${weeklyContacts} contacts) in the last 7 days`);
+    }
     if (avgSoreness7 !== null) {
       reasons.push(`Average knee/tendon soreness is low (${avgSoreness7}/10)`);
     }
@@ -281,8 +480,13 @@ function computeTrainingLoad(data) {
     nextWorkoutId = idx >= 0 ? cycle[(idx + 1) % cycle.length] : 'day-a';
   }
 
-  const hoursSinceLastSession = data.sessions.length > 0
-    ? Math.round((now - new Date(data.sessions[0].completedAt).getTime()) / (60 * 60 * 1000))
+  const allCompletedTimestamps = [
+    ...data.sessions.map(s => new Date(s.completedAt).getTime()),
+    ...bball7.map(s => new Date(s.completedAt).getTime())
+  ].filter(Number.isFinite);
+  const latestSessionMs = allCompletedTimestamps.length > 0 ? Math.max(...allCompletedTimestamps) : null;
+  const hoursSinceLastSession = latestSessionMs !== null
+    ? Math.max(0, Math.round((now - latestSessionMs) / (60 * 60 * 1000)))
     : null;
 
   return {
@@ -291,9 +495,13 @@ function computeTrainingLoad(data) {
     recommendation,
     reasons,
     weeklyMinutes,
+    plyoMinutes7,
+    basketballMinutes7,
     weeklyContacts,
+    basketballContacts7,
     totalSessions7,
     plyoSessions7,
+    basketballSessions7,
     avgRpe7,
     avgSoreness7,
     maxConsecutiveDays,
@@ -302,9 +510,9 @@ function computeTrainingLoad(data) {
     hoursSinceLastSession,
     targets: {
       minWeeklyMinutes: profile.minWeeklyMinutes,
-      optimalWeeklyMinutesMax: profile.optimalWeeklyMinutesMax,
-      overtrainingWeeklyMinutes: profile.overtrainingWeeklyMinutes,
-      optimalWeeklyContactsMax: profile.optimalWeeklyContactsMax,
+      optimalWeeklyMinutesMax: effectiveOptimalMinutesMax,
+      overtrainingWeeklyMinutes: effectiveOvertrainingMinutes,
+      optimalWeeklyContactsMax: effectiveOptimalContactsMax,
       targetSessionsPerWeek: profile.targetSessionsPerWeek
     }
   };
@@ -550,6 +758,99 @@ function deleteEquipment(user, equipmentId) {
   return getFullState(user);
 }
 
+function updateBasketballSchedule(user, patch) {
+  const data = ensureDataFile(user);
+  const current = sanitizeBasketballSchedule(data.basketballSchedule);
+  const next = { ...current };
+
+  if (patch.enabled !== undefined) {
+    next.enabled = Boolean(patch.enabled);
+  }
+  if (typeof patch.label === 'string' && patch.label.trim()) {
+    next.label = patch.label.trim().slice(0, 80);
+  }
+  if (Array.isArray(patch.days)) {
+    next.days = [...new Set(patch.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+  }
+  if (typeof patch.startTime === 'string' && TIME_STR_RE.test(patch.startTime.trim())) {
+    next.startTime = patch.startTime.trim();
+  }
+  if (typeof patch.endTime === 'string' && TIME_STR_RE.test(patch.endTime.trim())) {
+    next.endTime = patch.endTime.trim();
+  }
+  if (parseTimeMinutes(next.endTime) <= parseTimeMinutes(next.startTime)) {
+    throw new Error('End time must be after start time.');
+  }
+  if (patch.estimatedContacts !== undefined) {
+    const val = Number(patch.estimatedContacts);
+    if (Number.isFinite(val) && val >= 0 && val <= 300) {
+      next.estimatedContacts = Math.round(val);
+    }
+  }
+
+  data.basketballSchedule = sanitizeBasketballSchedule(next);
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
+function setBasketballDateCancelled(user, dateKey, cancelled) {
+  const dt = parseDateKey(dateKey);
+  if (!dt) {
+    throw new Error('Valid date (YYYY-MM-DD) is required.');
+  }
+  const normalizedDate = toLocalDateKey(dt);
+  const data = ensureDataFile(user);
+  const schedule = sanitizeBasketballSchedule(data.basketballSchedule);
+  const weekStart = getWeekStartKey(normalizedDate);
+
+  if (cancelled) {
+    if (!schedule.cancelledWeeks.includes(weekStart) && !schedule.cancelledDates.includes(normalizedDate)) {
+      schedule.cancelledDates = [...schedule.cancelledDates, normalizedDate].sort();
+    }
+  } else {
+    schedule.cancelledDates = schedule.cancelledDates.filter(d => d !== normalizedDate);
+    if (schedule.cancelledWeeks.includes(weekStart)) {
+      // Expand the cancelled week into individual cancelled dates for the other practice days in that week
+      schedule.cancelledWeeks = schedule.cancelledWeeks.filter(w => w !== weekStart);
+      const otherPracticeDates = getWeekDateKeys(weekStart).filter(k => {
+        if (k === normalizedDate) return false;
+        const d = parseDateKey(k);
+        return d && schedule.days.includes(d.getDay());
+      });
+      schedule.cancelledDates = [...new Set([...schedule.cancelledDates, ...otherPracticeDates])].sort();
+    }
+  }
+
+  data.basketballSchedule = schedule;
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
+function setBasketballWeekCancelled(user, dateOrWeekStart, cancelled) {
+  const weekStart = getWeekStartKey(dateOrWeekStart);
+  if (!weekStart) {
+    throw new Error('Valid date or week start (YYYY-MM-DD) is required.');
+  }
+  const data = ensureDataFile(user);
+  const schedule = sanitizeBasketballSchedule(data.basketballSchedule);
+  const weekDates = new Set(getWeekDateKeys(weekStart));
+
+  // Clean up individual date overrides inside this week
+  schedule.cancelledDates = schedule.cancelledDates.filter(d => !weekDates.has(d));
+
+  if (cancelled) {
+    if (!schedule.cancelledWeeks.includes(weekStart)) {
+      schedule.cancelledWeeks = [...schedule.cancelledWeeks, weekStart].sort();
+    }
+  } else {
+    schedule.cancelledWeeks = schedule.cancelledWeeks.filter(w => w !== weekStart);
+  }
+
+  data.basketballSchedule = schedule;
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
 module.exports = {
   getFullState,
   addSession,
@@ -561,5 +862,8 @@ module.exports = {
   updateSettings,
   addEquipment,
   updateEquipment,
-  deleteEquipment
+  deleteEquipment,
+  updateBasketballSchedule,
+  setBasketballDateCancelled,
+  setBasketballWeekCancelled
 };
