@@ -452,6 +452,28 @@
     return data;
   }
 
+  function isCourtWorkout(workoutId) {
+    return workoutId === 'day-pickup';
+  }
+
+  function isCourtWarmupDone(dateKey = toLocalDateKey(new Date())) {
+    return Array.isArray(appState?.courtWarmupDates) && appState.courtWarmupDates.includes(dateKey);
+  }
+
+  async function setCourtWarmupStatus(dateKey, done) {
+    const targetDate = dateKey || toLocalDateKey(new Date());
+    try {
+      appState = await api('/api/court-warmup', {
+        method: 'POST',
+        body: JSON.stringify({ date: targetDate, done: Boolean(done) })
+      });
+      renderAll();
+      showToast(done ? 'Court warmup marked done' : 'Court warmup marked not done');
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
   function isCourtDayToday() {
     if (!appState?.basketballSchedule) return Boolean(appState?.load?.isCourtDayToday);
     const todayStatus = getBasketballStatusForDate(appState.basketballSchedule, toLocalDateKey(new Date()));
@@ -694,7 +716,8 @@
   function updateTimerStripVisibility() {
     const strip = document.getElementById('timer-strip');
     if (!strip) return;
-    strip.hidden = !(currentView === 'train' || isTimerRunning());
+    const onCourtDay = currentView === 'train' && isCourtWorkout(selectedWorkoutId);
+    strip.hidden = onCourtDay ? !isTimerRunning() : !(currentView === 'train' || isTimerRunning());
   }
 
   function renderTimerStrip() {
@@ -753,6 +776,7 @@
 
       const courtHtml = courtWorkout ? `
         <button type="button" class="court-day-btn" data-select-workout="${escapeHtml(courtWorkout.id)}" aria-pressed="false">
+          <span class="cycle-check" hidden aria-hidden="true">${ICONS.checkSmall}</span>
           <span class="court-day-icon" aria-hidden="true">${ICONS.basketball}</span>
           <span class="court-day-label">${escapeHtml(courtWorkout.code)}</span>
           <span class="next-dot" hidden title="Today's court day" aria-label="Today's court day"></span>
@@ -804,6 +828,7 @@
     });
 
     const courtBtn = selector.querySelector('.court-day-btn[data-select-workout]');
+    const todayWarmupDone = isCourtWarmupDone();
     if (courtBtn) {
       const id = courtBtn.dataset.selectWorkout;
       const isSelected = id === selectedWorkoutId;
@@ -811,23 +836,54 @@
 
       courtBtn.classList.toggle('is-selected', isSelected);
       courtBtn.classList.toggle('is-court-today', courtToday);
+      courtBtn.classList.toggle('is-warmup-done', todayWarmupDone);
       courtBtn.setAttribute('aria-pressed', String(isSelected));
-      if (courtToday) {
+      if (todayWarmupDone) {
+        courtBtn.title = "Today's court warmup completed";
+      } else if (courtToday) {
         courtBtn.title = "Today's scheduled court day";
       } else {
         courtBtn.title = 'Pickup / Court session';
       }
 
+      const checkEl = courtBtn.querySelector('.cycle-check');
+      if (checkEl) checkEl.hidden = !todayWarmupDone;
+
       const dotEl = courtBtn.querySelector('.next-dot');
-      if (dotEl) dotEl.hidden = !isTodayTarget;
+      if (dotEl) dotEl.hidden = !isTodayTarget || todayWarmupDone;
     }
 
     const workout = workouts.find(w => w.id === selectedWorkoutId) || workouts[0];
+    const isCourt = isCourtWorkout(workout.id);
     const totalSets = workout.exercises.reduce((sum, e) => sum + (e.sets || 1), 0);
     const doneSets = workout.exercises.reduce((sum, e) => sum + ((liveSession.completedSets[e.id] || []).length), 0);
 
     document.getElementById('main-heading').textContent = workout.title;
-    document.getElementById('session-meta').textContent = `${workout.targetMinutes}m · ${doneSets}/${totalSets} sets`;
+    document.getElementById('session-meta').textContent = isCourt
+      ? (todayWarmupDone ? 'Warmup · Done today' : 'Warmup · Not done')
+      : `${workout.targetMinutes}m · ${doneSets}/${totalSets} sets`;
+
+    const warmupCard = document.getElementById('court-warmup-card');
+    if (warmupCard) {
+      warmupCard.hidden = !isCourt;
+      if (isCourt) {
+        warmupCard.classList.toggle('is-done', todayWarmupDone);
+        const titleEl = document.getElementById('court-warmup-title');
+        const subEl = document.getElementById('court-warmup-sub');
+        const btnNotDone = document.getElementById('btn-court-warmup-not-done');
+        const btnDone = document.getElementById('btn-court-warmup-done');
+        if (titleEl) {
+          titleEl.textContent = todayWarmupDone ? 'Court Warmup Done' : 'Court Warmup';
+        }
+        if (subEl) {
+          subEl.textContent = todayWarmupDone
+            ? `Marked done for today (${formatDateShort(new Date().toISOString())}).`
+            : 'No phone timer needed — memorize the drills and mark when done.';
+        }
+        if (btnNotDone) btnNotDone.setAttribute('aria-pressed', String(!todayWarmupDone));
+        if (btnDone) btnDone.setAttribute('aria-pressed', String(todayWarmupDone));
+      }
+    }
 
     renderExerciseList();
   }
@@ -927,19 +983,22 @@
   function renderExerciseList() {
     const workout = appState.workouts.find(w => w.id === selectedWorkoutId) || appState.workouts[0];
     const list = document.getElementById('exercise-list');
+    const isCourt = isCourtWorkout(workout.id);
+    const todayWarmupDone = isCourt && isCourtWarmupDone();
 
     list.innerHTML = workout.exercises.map(ex => {
       const doneArr = liveSession.completedSets[ex.id] || [];
-      const isComplete = doneArr.length >= ex.sets;
-      const isTiming = liveSession.running && liveSession.activeExerciseId === ex.id;
-      const exElapsedSec = Math.floor(getExerciseElapsedMs(ex.id) / 1000);
+      const isWarmupEx = ex.effort === 'soft';
+      const isComplete = isCourt ? (todayWarmupDone && isWarmupEx) : (doneArr.length >= ex.sets);
+      const isTiming = !isCourt && liveSession.running && liveSession.activeExerciseId === ex.id;
+      const exElapsedSec = isCourt ? 0 : Math.floor(getExerciseElapsedMs(ex.id) / 1000);
       const effort = EFFORT_META[ex.effort] || EFFORT_META.controlled;
       const cueOpen = expandedCues.has(ex.id);
       const muscles = ex.muscles || { primary: [], secondary: [] };
       const primaryNames = (muscles.primary || []).map(m => MUSCLE_LABELS[m] || m);
       const placardLabel = primaryNames.slice(0, 2).join(' · ') || 'Full Body';
 
-      const setButtons = Array.from({ length: ex.sets }, (_, idx) => {
+      const setButtons = isCourt ? '' : Array.from({ length: ex.sets }, (_, idx) => {
         const setNum = idx + 1;
         const done = doneArr.includes(setNum);
         const isRestingHere = Boolean(
@@ -971,6 +1030,21 @@
         ? `<a class="ex-title-link" href="${escapeHtml(ex.link)}" target="_blank" rel="noopener noreferrer" aria-label="Watch YouTube form video for ${escapeHtml(ex.name)}" title="Watch form video on YouTube"><span class="ex-title-text">${escapeHtml(ex.name)}</span><span class="ex-yt-inline" aria-hidden="true">${ICONS.youtube}</span></a>`
         : `<span class="exercise-name">${escapeHtml(ex.name)}</span>`;
 
+      const timerActionsHtml = isCourt
+        ? ''
+        : `${exElapsedSec > 0 || isTiming ? `<span class="ex-timer-pill" data-ex-timer="${escapeHtml(ex.id)}">${formatDuration(exElapsedSec)}</span>` : ''}
+              <button type="button" class="icon-btn ${isTiming ? 'is-active' : ''}" data-time-exercise="${escapeHtml(ex.id)}" aria-label="${isTiming ? 'Stop timing' : 'Time'} ${escapeHtml(ex.name)}" title="Time exercise">
+                ${ICONS.timer}
+              </button>`;
+
+      const footerLeftHtml = isCourt
+        ? (isWarmupEx
+            ? `<span class="ex-court-status ${todayWarmupDone ? 'is-done' : ''}">${todayWarmupDone ? `${ICONS.checkSmall}<span>Done today</span>` : '<span>Warmup drill</span>'}</span>`
+            : `<span class="ex-court-status"><span>Court play</span></span>`)
+        : `<div class="set-checks" role="group" aria-label="Sets for ${escapeHtml(ex.name)}">
+              ${setButtons}
+            </div>`;
+
       return `<li class="exercise-row ${isComplete ? 'is-complete' : ''} ${isTiming ? 'is-timing' : ''}">
         <div class="ex-placard" aria-label="Target muscles: ${escapeHtml(primaryNames.join(', ') || 'General')}">
           ${renderMuscleBodySvg(muscles)}
@@ -988,10 +1062,7 @@
               </div>
             </div>
             <div class="ex-actions">
-              ${exElapsedSec > 0 || isTiming ? `<span class="ex-timer-pill" data-ex-timer="${escapeHtml(ex.id)}">${formatDuration(exElapsedSec)}</span>` : ''}
-              <button type="button" class="icon-btn ${isTiming ? 'is-active' : ''}" data-time-exercise="${escapeHtml(ex.id)}" aria-label="${isTiming ? 'Stop timing' : 'Time'} ${escapeHtml(ex.name)}" title="Time exercise">
-                ${ICONS.timer}
-              </button>
+              ${timerActionsHtml}
               ${ex.cues ? `<button type="button" class="icon-btn ${cueOpen ? 'is-active' : ''}" data-toggle-cue="${escapeHtml(ex.id)}" aria-expanded="${cueOpen}" aria-label="Form cue for ${escapeHtml(ex.name)}" title="Form cue">${ICONS.info}</button>` : ''}
               <button type="button" class="icon-btn" data-edit-exercise="${escapeHtml(ex.id)}" aria-label="Edit ${escapeHtml(ex.name)}" title="Edit">
                 ${ICONS.edit}
@@ -1005,9 +1076,7 @@
           ${ex.cues ? `<p class="ex-cue" ${cueOpen ? '' : 'hidden'}>${escapeHtml(ex.cues)}</p>` : ''}
 
           <div class="ex-footer">
-            <div class="set-checks" role="group" aria-label="Sets for ${escapeHtml(ex.name)}">
-              ${setButtons}
-            </div>
+            ${footerLeftHtml}
             <span class="ex-effort ex-effort--${escapeHtml(ex.effort || 'controlled')}">
               <span class="ex-effort-dot" aria-hidden="true"></span>
               <span>${effort.label}</span>
@@ -1233,6 +1302,8 @@
     );
     const bball = getBasketballStatusForDate(basketballSchedule, selectedCalendarDateKey, manualCourtDates);
     const daySessions = sessionsByDate.get(selectedCalendarDateKey) || [];
+    const selHasManualCourt = daySessions.some(s => s.workoutId === 'day-pickup');
+    const selWarmupDone = isCourtWarmupDone(selectedCalendarDateKey);
 
     const itemsHtml = [];
 
@@ -1252,6 +1323,23 @@
         <div class="cal-detail-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-cal-toggle-date="${selectedCalendarDateKey}" data-next-cancelled="${bball.cancelled ? 'false' : 'true'}">
             ${bball.cancelled ? 'Restore Day' : 'Cancel Day'}
+          </button>
+        </div>
+      </div>`);
+    }
+
+    if ((bball.scheduled && !bball.cancelled) || selHasManualCourt || selWarmupDone) {
+      itemsHtml.push(`<div class="cal-detail-row">
+        <div class="cal-detail-info">
+          <span class="cal-detail-title">
+            <span class="cal-badge ${selWarmupDone ? 'cal-badge-done' : 'cal-badge-muted'}">${selWarmupDone ? 'Done' : 'Not done'}</span>
+            Court Warmup
+          </span>
+          <span class="cal-detail-meta">${selWarmupDone ? 'Pre-court warmup completed' : 'Pre-court warmup not marked done'}</span>
+        </div>
+        <div class="cal-detail-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-cal-toggle-warmup="${selectedCalendarDateKey}" data-next-done="${selWarmupDone ? 'false' : 'true'}">
+            ${selWarmupDone ? 'Mark Not Done' : 'Mark Done'}
           </button>
         </div>
       </div>`);
@@ -2388,6 +2476,17 @@
       }
     });
 
+    const warmupCard = document.getElementById('court-warmup-card');
+    if (warmupCard) {
+      warmupCard.addEventListener('click', e => {
+        const btn = e.target.closest('[data-court-warmup-set]');
+        if (!btn) return;
+        const nextDone = btn.dataset.courtWarmupSet === 'true';
+        if (nextDone === isCourtWarmupDone()) return;
+        setCourtWarmupStatus(toLocalDateKey(new Date()), nextDone);
+      });
+    }
+
     document.getElementById('workout-selector').addEventListener('click', e => {
       const btn = e.target.closest('[data-select-workout]');
       if (!btn) return;
@@ -3007,6 +3106,14 @@
     });
 
     document.getElementById('load-calendar-detail').addEventListener('click', async e => {
+      const toggleWarmupBtn = e.target.closest('[data-cal-toggle-warmup]');
+      if (toggleWarmupBtn) {
+        const date = toggleWarmupBtn.dataset.calToggleWarmup;
+        const done = toggleWarmupBtn.dataset.nextDone === 'true';
+        await setCourtWarmupStatus(date, done);
+        return;
+      }
+
       const toggleDateBtn = e.target.closest('[data-cal-toggle-date]');
       if (toggleDateBtn) {
         const date = toggleDateBtn.dataset.calToggleDate;

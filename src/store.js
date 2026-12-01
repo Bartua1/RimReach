@@ -30,6 +30,7 @@ function createInitialData() {
     currentPhaseId: 'phase-1',
     athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile },
     basketballSchedule: structuredClone(DEFAULT_PROGRAM.basketballSchedule),
+    courtWarmupDates: [],
     equipment: structuredClone(DEFAULT_PROGRAM.equipment),
     workouts: structuredClone(DEFAULT_PROGRAM.workouts),
     sessions: [],
@@ -369,10 +370,14 @@ function readData(user) {
       : structuredClone(DEFAULT_PROGRAM.workouts);
     const equipment = backfillEquipment(parsed.equipment);
     const basketballSchedule = sanitizeBasketballSchedule(parsed.basketballSchedule);
+    const courtWarmupDates = Array.isArray(parsed.courtWarmupDates)
+      ? [...new Set(parsed.courtWarmupDates.map(String).filter(k => parseDateKey(k) !== null))].sort()
+      : [];
     return {
       currentPhaseId: parsed.currentPhaseId || 'phase-1',
       athleteProfile: { ...DEFAULT_PROGRAM.athleteProfile, ...(parsed.athleteProfile || {}) },
       basketballSchedule,
+      courtWarmupDates,
       equipment,
       workouts,
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
@@ -977,6 +982,28 @@ function setBasketballWeekCancelled(user, dateOrWeekStart, cancelled) {
   return getFullState(user);
 }
 
+function setCourtWarmup(user, dateKey, done) {
+  const normalizedInput = dateKey ? String(dateKey) : toLocalDateKey(Date.now());
+  const dt = parseDateKey(normalizedInput);
+  if (!dt) {
+    throw new Error('Valid date (YYYY-MM-DD) is required.');
+  }
+  const normalizedDate = toLocalDateKey(dt);
+  const data = ensureDataFile(user);
+  const current = Array.isArray(data.courtWarmupDates) ? data.courtWarmupDates : [];
+
+  if (done) {
+    if (!current.includes(normalizedDate)) {
+      data.courtWarmupDates = [...current, normalizedDate].sort();
+    }
+  } else {
+    data.courtWarmupDates = current.filter(d => d !== normalizedDate);
+  }
+
+  writeDataAtomic(user, data);
+  return getFullState(user);
+}
+
 module.exports = {
   getFullState,
   addSession,
@@ -990,5 +1017,6 @@ module.exports = {
   updateEquipment,
   updateBasketballSchedule,
   setBasketballDateCancelled,
-  setBasketballWeekCancelled
+  setBasketballWeekCancelled,
+  setCourtWarmup
 };

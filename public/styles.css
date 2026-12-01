@@ -916,6 +916,10 @@ h1, h2 {
   color: var(--accent-court);
 }
 
+.court-day-btn.is-warmup-done .cycle-check {
+  color: var(--status-optimal);
+}
+
 .next-dot {
   inline-size: 6px;
   block-size: 6px;
@@ -975,6 +979,145 @@ h1, h2 {
   font-size: 0.8rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Court Day Warmup Check-in Card (Done / Not done) */
+.court-warmup-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.court-warmup-card[hidden] {
+  display: none;
+}
+
+.court-warmup-card.is-done {
+  background: var(--status-optimal-bg);
+  border-color: rgba(14, 124, 85, 0.28);
+}
+
+.court-warmup-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  flex: 1 1 180px;
+}
+
+.court-warmup-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.court-warmup-card.is-done .court-warmup-title {
+  color: var(--status-optimal);
+}
+
+.court-warmup-sub {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.warmup-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  border-radius: var(--radius-pill);
+  background: #FFFFFF;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.warmup-toggle-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  min-block-size: 36px;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+
+.warmup-toggle-btn:hover:not([aria-pressed="true"]) {
+  color: var(--ink-primary);
+  background: var(--bg-subtle);
+}
+
+.warmup-toggle-btn:active {
+  transform: scale(0.97);
+}
+
+.warmup-toggle-btn[aria-pressed="true"] {
+  background: var(--ink-primary);
+  color: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(20, 27, 41, 0.16);
+}
+
+.warmup-toggle-btn--done[aria-pressed="true"] {
+  background: var(--status-optimal);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(14, 124, 85, 0.25);
+}
+
+.ex-court-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  padding: 0.22rem 0.6rem;
+  border-radius: var(--radius-pill);
+}
+
+.ex-court-status.is-done {
+  color: var(--status-optimal);
+  background: var(--status-optimal-bg);
+}
+
+@media (max-width: 480px) {
+  .court-warmup-card {
+    padding: 0.78rem 0.85rem;
+  }
+
+  .warmup-toggle {
+    inline-size: 100%;
+  }
+
+  .warmup-toggle-btn {
+    flex: 1 1 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .court-warmup-card,
+  .warmup-toggle-btn {
+    transition: none;
+  }
 }
 
 /* Gym Machine Placard Exercise Cards */
@@ -1901,6 +2044,16 @@ h1, h2 {
   background: var(--bg-subtle);
   color: var(--ink-muted);
   text-decoration: line-through;
+}
+
+.cal-badge-done {
+  background: var(--status-optimal-bg);
+  color: var(--status-optimal);
+}
+
+.cal-badge-muted {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
 }
 
 /* Profile Basketball Schedule Controls */

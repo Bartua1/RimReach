@@ -125,6 +125,20 @@
           </button>
         </div>
 
+        <div class="court-warmup-card" id="court-warmup-card" hidden>
+          <div class="court-warmup-info">
+            <span class="court-warmup-title" id="court-warmup-title">Court Warmup</span>
+            <span class="court-warmup-sub" id="court-warmup-sub">No phone timer needed — memorize the drills and mark when done.</span>
+          </div>
+          <div class="warmup-toggle" role="group" aria-label="Court warmup status for today">
+            <button type="button" class="warmup-toggle-btn" id="btn-court-warmup-not-done" data-court-warmup-set="false" aria-pressed="true">Not done</button>
+            <button type="button" class="warmup-toggle-btn warmup-toggle-btn--done" id="btn-court-warmup-done" data-court-warmup-set="true" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Done</span>
+            </button>
+          </div>
+        </div>
+
         <ol class="exercise-sheet" id="exercise-list"></ol>
       </section>
 

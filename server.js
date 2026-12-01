@@ -260,6 +260,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, store.setBasketballWeekCancelled(user, body.weekStart || body.date, Boolean(body.cancelled)));
       }
 
+      if (req.method === 'POST' && pathname === '/api/court-warmup') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, store.setCourtWarmup(user, body.date, Boolean(body.done)));
+      }
+
       if (req.method === 'PATCH' && pathname.startsWith('/api/equipment/')) {
         const id = decodeURIComponent(pathname.slice('/api/equipment/'.length));
         const body = await readJsonBody(req);
