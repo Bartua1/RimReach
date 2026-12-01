@@ -69,32 +69,6 @@
   <a href="#main-heading" class="skip-link visually-hidden">Skip to content</a>
 
   <div class="app-shell">
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="14" cy="14" r="11"></circle>
-            <path d="M14 3v22M3 14h22"></path>
-            <path d="M6.5 6.5c4.2 4.2 4.2 10.8 0 15M21.5 6.5c-4.2 4.2-4.2 10.8 0 15"></path>
-          </svg>
-        </span>
-        <span class="brand-name">RimReach</span>
-      </div>
-
-      <nav class="desktop-nav" aria-label="Primary">
-        <button type="button" class="nav-btn is-active" data-view="train" aria-current="page">Train</button>
-        <button type="button" class="nav-btn" data-view="load">Load</button>
-        <button type="button" class="nav-btn" data-view="plan">Plan</button>
-        <button type="button" class="nav-btn" data-view="jump">Jump</button>
-        <button type="button" class="nav-btn" data-view="profile">Profile</button>
-      </nav>
-
-      <div class="header-right">
-        <div id="header-load-slot"></div>
-        <div id="header-auth-slot" class="header-auth-slot"></div>
-      </div>
-    </header>
-
     <main class="app-main">
       <!-- Auth Gate (shown when signed out or initializing) -->
       <section class="auth-gate" id="auth-gate" aria-label="Sign in" hidden>
@@ -281,9 +255,66 @@
 
       <!-- VIEW: PROFILE & EQUIPMENT -->
       <section class="view-panel" id="view-profile" data-panel="profile" hidden>
+        <div class="profile-account-card" id="profile-account-card">
+          <div class="profile-account-main">
+            <div id="profile-auth-slot" class="profile-auth-slot"></div>
+            <div class="profile-account-info">
+              <span class="profile-account-name" id="profile-account-name">Account</span>
+              <span class="meta-inline" id="profile-account-email"></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm profile-logout-btn" id="btn-logout">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span>Log out</span>
+          </button>
+        </div>
+
+        <div class="unit-pref-card">
+          <div class="unit-pref-head">
+            <div class="section-title-group">
+              <h2>Measurement Units</h2>
+              <span class="meta-inline" id="unit-system-summary">Inches &amp; pounds</span>
+            </div>
+          </div>
+          <div class="unit-switcher" id="unit-switcher" role="radiogroup" aria-label="Measurement system" data-selected="imperial">
+            <div class="unit-switcher-thumb" aria-hidden="true"></div>
+            <button type="button" class="unit-option" role="radio" data-unit-system="metric" aria-checked="false">
+              <span class="unit-option-icon" aria-hidden="true">
+                <svg class="unit-icon unit-icon-metric" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2.5" y="7" width="19" height="10" rx="2.5"></rect>
+                  <path class="unit-tick" d="M6.5 7v4"></path>
+                  <path class="unit-tick" d="M10.2 7v2.6"></path>
+                  <path class="unit-tick" d="M13.8 7v4"></path>
+                  <path class="unit-tick" d="M17.5 7v2.6"></path>
+                </svg>
+              </span>
+              <span class="unit-option-copy">
+                <span class="unit-option-title">Metric</span>
+                <span class="unit-option-sub">cm · kg</span>
+              </span>
+            </button>
+            <button type="button" class="unit-option is-active" role="radio" data-unit-system="imperial" aria-checked="true">
+              <span class="unit-option-icon" aria-hidden="true">
+                <svg class="unit-icon unit-icon-imperial" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path class="unit-arrow" d="M12 3.5v17"></path>
+                  <path class="unit-arrow" d="M8.5 7L12 3.5 15.5 7"></path>
+                  <path class="unit-arrow" d="M8.5 17L12 20.5 15.5 17"></path>
+                  <line x1="4" y1="3.5" x2="7" y2="3.5"></line>
+                  <line x1="4" y1="20.5" x2="7" y2="20.5"></line>
+                  <line x1="17" y1="12" x2="20" y2="12"></line>
+                </svg>
+              </span>
+              <span class="unit-option-copy">
+                <span class="unit-option-title">Imperial</span>
+                <span class="unit-option-sub">in · lb</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
         <div class="section-bar">
           <div class="section-title-group">
-            <h2>Equipment</h2>
+            <h2>My Equipment</h2>
             <span class="meta-inline" id="equipment-summary"></span>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="btn-open-add-equipment">
@@ -292,7 +323,7 @@
           </button>
         </div>
 
-        <p class="profile-hint">Toggle what you have available. Exercises will use this gear for load progression and cues.</p>
+        <p class="profile-hint">Select the program gear you own and configure its weights or setup. Exercises will adapt progressions and alternatives to your gear.</p>
 
         <ul class="equipment-list" id="equipment-list"></ul>
 
@@ -363,17 +394,17 @@
           <form class="profile-form" id="form-athlete-profile">
             <div class="field-row">
               <div class="field">
-                <label for="profile-height">Height (in)</label>
+                <label for="profile-height" id="label-profile-height">Height (in)</label>
                 <input id="profile-height" type="number" step="0.5" min="55" max="90" required>
               </div>
               <div class="field">
-                <label for="profile-reach">Standing Reach (in)</label>
+                <label for="profile-reach" id="label-profile-reach">Standing Reach (in)</label>
                 <input id="profile-reach" type="number" step="0.5" min="70" max="120" required>
               </div>
             </div>
             <div class="field-row">
               <div class="field">
-                <label for="profile-rim">Rim Height (in)</label>
+                <label for="profile-rim" id="label-profile-rim">Rim Height (in)</label>
                 <input id="profile-rim" type="number" step="0.5" min="96" max="132" required>
               </div>
               <div class="field">
@@ -391,9 +422,9 @@
       </div>
     </main>
 
-    <!-- Bottom Mobile Navigation (Floating Liquid Crystal Bar) -->
+    <!-- Bottom Floating Navigation (Liquid Crystal Bar) -->
     <div class="mobile-nav-backdrop" aria-hidden="true"></div>
-    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Primary navigation">
       <div class="mobile-nav-pill" id="mobile-nav-pill" aria-hidden="true"></div>
       <div class="mobile-nav-items">
         <button type="button" class="mobile-nav-btn is-active" data-view="train" aria-current="page">
@@ -611,11 +642,11 @@
 
         <div class="field-row">
           <div class="field">
-            <label for="jump-reach">Reach (in)</label>
+            <label for="jump-reach" id="label-jump-reach">Reach (in)</label>
             <input id="jump-reach" type="number" step="0.5" min="70" max="120" value="100" required>
           </div>
           <div class="field">
-            <label for="jump-touch">Max Touch (in)</label>
+            <label for="jump-touch" id="label-jump-touch">Max Touch (in)</label>
             <input id="jump-touch" type="number" step="0.5" min="80" max="160" required autofocus>
           </div>
         </div>
@@ -633,70 +664,38 @@
     </form>
   </dialog>
 
-  <!-- DIALOG: Add / Edit Equipment -->
+  <!-- DIALOG: Guided Add / Configure Equipment -->
   <dialog id="dialog-equipment" closedby="any" aria-labelledby="eq-dialog-title">
     <form method="dialog" class="dialog-form" id="form-equipment">
       <div class="dialog-head">
-        <h1 id="eq-dialog-title">Add Equipment</h1>
+        <div class="eq-dialog-head-left">
+          <button type="button" class="icon-btn icon-btn-sm" id="btn-eq-back" aria-label="Back to equipment list" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <h1 id="eq-dialog-title">Add Equipment</h1>
+        </div>
         <button type="button" class="icon-close" data-close-dialog aria-label="Close">&times;</button>
       </div>
 
       <div class="dialog-body">
         <input type="hidden" id="eq-id">
 
-        <div class="field-row">
-          <div class="field">
-            <label for="eq-name">Name</label>
-            <input id="eq-name" type="text" placeholder="e.g. Resistance Band" required autofocus>
-          </div>
-          <div class="field">
-            <label for="eq-category">Category</label>
-            <select id="eq-category">
-              <option value="load">Load / Weights</option>
-              <option value="band">Bands</option>
-              <option value="surface">Box / Surface</option>
-              <option value="court">Court / Ball</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
+        <!-- Step 1: Guided Catalog Picker -->
+        <div id="eq-step-pick">
+          <p class="profile-hint eq-step-hint">Choose equipment supported by the RimReach program:</p>
+          <div class="catalog-grid" id="eq-catalog-list"></div>
         </div>
 
-        <div class="field">
-          <label for="eq-notes">Notes</label>
-          <input id="eq-notes" type="text" placeholder="e.g. Medium + heavy bands">
-        </div>
-
-        <label class="checkbox-inline" for="eq-has-weights">
-          <input id="eq-has-weights" type="checkbox">
-          <span>Configurable weight plates (kg)</span>
-        </label>
-
-        <div class="weight-config-box" id="eq-weight-fields" hidden>
-          <div class="field">
-            <label for="eq-config-label">Model / Label</label>
-            <input id="eq-config-label" type="text" placeholder="e.g. Domyos 6–10 kg">
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="eq-base-kg">Base (kg)</label>
-              <input id="eq-base-kg" type="number" step="0.5" min="0" max="100" value="6">
-            </div>
-            <div class="field">
-              <label for="eq-plate-kg">Plate (kg)</label>
-              <input id="eq-plate-kg" type="number" step="0.5" min="0" max="50" value="1">
-            </div>
-            <div class="field">
-              <label for="eq-plate-count">Plates</label>
-              <input id="eq-plate-count" type="number" step="1" min="0" max="30" value="4">
-            </div>
-          </div>
-          <div class="meta-inline" id="eq-weights-preview"></div>
+        <!-- Step 2: Guided Configuration for Selected Equipment -->
+        <div id="eq-step-config" hidden>
+          <p class="profile-hint eq-step-hint" id="eq-config-desc"></p>
+          <div id="eq-config-fields" class="eq-config-fields"></div>
         </div>
       </div>
 
-      <div class="dialog-actions">
+      <div class="dialog-actions" id="eq-dialog-actions">
         <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
-        <button type="submit" value="save" class="btn btn-primary" id="eq-submit-btn">Save</button>
+        <button type="submit" value="save" class="btn btn-primary" id="eq-submit-btn" hidden>Save</button>
       </div>
     </form>
   </dialog>

@@ -252,22 +252,10 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, store.setBasketballWeekCancelled(user, body.weekStart || body.date, Boolean(body.cancelled)));
       }
 
-      if (req.method === 'POST' && pathname === '/api/equipment') {
-        const body = await readJsonBody(req);
-        return sendJson(res, 201, store.addEquipment(user, body));
-      }
-
       if (req.method === 'PATCH' && pathname.startsWith('/api/equipment/')) {
         const id = decodeURIComponent(pathname.slice('/api/equipment/'.length));
         const body = await readJsonBody(req);
         const state = store.updateEquipment(user, id, body);
-        if (!state) return sendJson(res, 404, { error: 'Equipment not found' });
-        return sendJson(res, 200, state);
-      }
-
-      if (req.method === 'DELETE' && pathname.startsWith('/api/equipment/')) {
-        const id = decodeURIComponent(pathname.slice('/api/equipment/'.length));
-        const state = store.deleteEquipment(user, id);
         if (!state) return sendJson(res, 404, { error: 'Equipment not found' });
         return sendJson(res, 200, state);
       }

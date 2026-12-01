@@ -26,6 +26,135 @@
     other: 'Other'
   };
 
+  const VEST_PRESETS = [
+    { id: 'domyos-6-10', label: 'Domyos 6–10 kg', baseKg: 6, plateKg: 1, plateCount: 4 },
+    { id: 'domyos-5', label: '5 kg fixed', baseKg: 5, plateKg: 0, plateCount: 0 },
+    { id: 'adj-10', label: '10 kg (1 kg plates)', baseKg: 0, plateKg: 1, plateCount: 10 },
+    { id: 'custom', label: 'Custom', baseKg: null, plateKg: null, plateCount: null }
+  ];
+
+  const BAND_LEVEL_OPTIONS = [
+    { value: 'light', label: 'Light' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'heavy', label: 'Heavy (Spanish Squats)' },
+    { value: 'extra-heavy', label: 'Extra Heavy' }
+  ];
+
+  const BOX_HEIGHT_OPTIONS = [
+    { value: 'low', label: 'Low (12–16" / 30–40 cm)' },
+    { value: 'medium', label: 'Medium (18–20" / 45–50 cm)' },
+    { value: 'high', label: 'High (24"+ / 60+ cm)' }
+  ];
+
+  const COURT_ITEM_OPTIONS = [
+    { value: 'ball', label: 'Basketball' },
+    { value: 'rim-10ft', label: '10ft / 3.05m Rim' },
+    { value: 'rim-adjustable', label: 'Adjustable Rim' }
+  ];
+
+  let eqDialogMode = 'add'; // 'add' | 'edit'
+  let eqDialogItemId = null;
+
+  function renderEquipmentConfigChips(item) {
+    const cfg = item.config || {};
+    switch (item.configType) {
+      case 'vest': {
+        const steps = computeWeightSteps(cfg);
+        if (steps.length === 0) return '';
+        return `<div class="equipment-weights" aria-label="Available weights">
+          ${steps.map(kg => `<span class="weight-chip">${formatWeight(kg)}</span>`).join('')}
+        </div>`;
+      }
+      case 'bands': {
+        const map = { light: 'Light', medium: 'Medium', heavy: 'Heavy', 'extra-heavy': 'Extra Heavy' };
+        const levels = Array.isArray(cfg.levels) ? cfg.levels : [];
+        return levels.length > 0
+          ? `<div class="equipment-weights">${levels.map(l => `<span class="weight-chip">${escapeHtml(map[l] || l)}</span>`).join('')}</div>`
+          : '';
+      }
+      case 'dumbbells': {
+        const styleLbl = cfg.style === 'fixed' ? 'Fixed pair' : 'Adjustable';
+        const maxLbl = Number.isFinite(Number(cfg.maxKg)) ? `up to ${formatWeight(cfg.maxKg)}` : '';
+        return `<div class="equipment-weights">
+          <span class="weight-chip">${escapeHtml(styleLbl)}${maxLbl ? ` · ${escapeHtml(maxLbl)}` : ''}</span>
+        </div>`;
+      }
+      case 'box': {
+        const map = { low: 'Low 12–16"', medium: 'Medium 18–20"', high: 'High 24"+' };
+        const heights = Array.isArray(cfg.heights) ? cfg.heights : [];
+        return heights.length > 0
+          ? `<div class="equipment-weights">${heights.map(h => `<span class="weight-chip">${escapeHtml(map[h] || h)}</span>`).join('')}</div>`
+          : '';
+      }
+      case 'court': {
+        const map = { ball: 'Basketball', 'rim-10ft': '10ft Rim', 'rim-adjustable': 'Adjustable Rim' };
+        const items = Array.isArray(cfg.items) ? cfg.items : [];
+        return items.length > 0
+          ? `<div class="equipment-weights">${items.map(i => `<span class="weight-chip">${escapeHtml(map[i] || i)}</span>`).join('')}</div>`
+          : '';
+      }
+      case 'bar': {
+        const loc = cfg.location === 'gym-park' ? 'Gym / Park bar' : 'Home bar';
+        return `<div class="equipment-weights"><span class="weight-chip">${escapeHtml(loc)}</span></div>`;
+      }
+      case 'plates': {
+        return Number.isFinite(Number(cfg.maxKg))
+          ? `<div class="equipment-weights"><span class="weight-chip">Up to ${formatWeight(cfg.maxKg)}</span></div>`
+          : '';
+      }
+      default:
+        return '';
+    }
+  }
+
+  const CM_PER_INCH = 2.54;
+  const LB_PER_KG = 2.2046226218;
+
+  function getUnitSystem() {
+    return appState?.athleteProfile?.unitSystem === 'metric' ? 'metric' : 'imperial';
+  }
+
+  function isMetric() {
+    return getUnitSystem() === 'metric';
+  }
+
+  function inchesToCm(inches, decimals = 1) {
+    return Number((Number(inches) * CM_PER_INCH).toFixed(decimals));
+  }
+
+  function cmToInches(cm) {
+    return Number((Number(cm) / CM_PER_INCH).toFixed(2));
+  }
+
+  function kgToLb(kg, decimals = 1) {
+    return Number((Number(kg) * LB_PER_KG).toFixed(decimals));
+  }
+
+  function lbToKg(lb) {
+    return Number((Number(lb) / LB_PER_KG).toFixed(2));
+  }
+
+  function formatLength(inches, { decimals = 1 } = {}) {
+    if (isMetric()) {
+      return `${inchesToCm(inches, decimals)} cm`;
+    }
+    return `${Number(Number(inches).toFixed(decimals))}"`;
+  }
+
+  function formatFeetInches(inches) {
+    const totalIn = Math.round(Number(inches));
+    const ft = Math.floor(totalIn / 12);
+    const rem = totalIn % 12;
+    return `${ft}'${rem}"`;
+  }
+
+  function formatWeight(kg) {
+    if (isMetric()) {
+      return `${Number(Number(kg).toFixed(1))} kg`;
+    }
+    return `${kgToLb(kg, 1)} lb`;
+  }
+
   function computeWeightSteps(config) {
     if (!config || !Number.isFinite(Number(config.baseKg))) return [];
     const base = Math.max(0, Number(config.baseKg));
@@ -442,6 +571,7 @@
     if (!target) {
       document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
     }
+    updateTimerStripVisibility();
     updateTick();
   }
 
@@ -454,6 +584,7 @@
     document.getElementById('rest-inline').hidden = true;
     document.querySelectorAll('[data-rest]').forEach(btn => btn.classList.remove('is-active'));
     document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
+    updateTimerStripVisibility();
   }
 
   function updateTick() {
@@ -488,7 +619,6 @@
   // --- Render ---
   function renderAll() {
     if (!appState) return;
-    renderHeaderLoad();
     renderTimerStrip();
     renderTrainView();
     renderLoadView();
@@ -497,20 +627,14 @@
     renderProfileView();
   }
 
-  function renderHeaderLoad() {
-    const { load } = appState;
-    const shortLabels = {
-      optimal: 'Optimal',
-      caution: 'Caution',
-      overtraining: 'Deload',
-      undertraining: load.totalSessions7 === 0 ? 'Fresh' : 'Low Load'
-    };
-    document.getElementById('header-load-slot').innerHTML = `
-      <span class="status-pill status-${escapeHtml(load.status)}">
-        <span class="status-dot" aria-hidden="true"></span>
-        ${escapeHtml(shortLabels[load.status] || load.label)}
-      </span>
-    `;
+  function isTimerRunning() {
+    return Boolean(liveSession.running || (restEndAt && restEndAt > Date.now()));
+  }
+
+  function updateTimerStripVisibility() {
+    const strip = document.getElementById('timer-strip');
+    if (!strip) return;
+    strip.hidden = !(currentView === 'train' || isTimerRunning());
   }
 
   function renderTimerStrip() {
@@ -537,6 +661,7 @@
     const hasProgress = elapsedSec > 0 || Object.values(liveSession.completedSets).some(arr => arr.length > 0);
     finishBtn.hidden = !hasProgress;
     resetBtn.hidden = !hasProgress;
+    updateTimerStripVisibility();
   }
 
   function renderTrainView() {
@@ -982,19 +1107,19 @@
 
     document.getElementById('jump-summary-grid').innerHTML = `
       <div class="stat-cell">
-        <span class="stat-val">${bestTest ? `${bestTest.verticalInches}"` : '—'}</span>
+        <span class="stat-val">${bestTest ? formatLength(bestTest.verticalInches) : '—'}</span>
         <span class="stat-lbl">Best Vert</span>
       </div>
       <div class="stat-cell">
-        <span class="stat-val">${standingReach}"</span>
+        <span class="stat-val">${formatLength(standingReach)}</span>
         <span class="stat-lbl">Reach</span>
       </div>
       <div class="stat-cell">
-        <span class="stat-val">${bestTest ? (toRim === 0 ? 'Rim!' : `${toRim}"`) : '—'}</span>
+        <span class="stat-val">${bestTest ? (toRim === 0 ? 'Rim!' : formatLength(toRim)) : '—'}</span>
         <span class="stat-lbl">To Rim</span>
       </div>
       <div class="stat-cell">
-        <span class="stat-val">${bestTest ? (toDunk === 0 ? 'Dunk!' : `${toDunk}"`) : '—'}</span>
+        <span class="stat-val">${bestTest ? (toDunk === 0 ? 'Dunk!' : formatLength(toDunk)) : '—'}</span>
         <span class="stat-lbl">To Dunk</span>
       </div>
     `;
@@ -1006,9 +1131,9 @@
           <div class="rim-progress" style="inline-size:${bestTest ? pct : 0}%"></div>
         </div>
         <div class="rim-labels">
-          <span>Reach ${standingReach}"</span>
-          <span>Rim 120"</span>
-          <span>Dunk 126"</span>
+          <span>Reach ${formatLength(standingReach, { decimals: 0 })}</span>
+          <span>Rim ${formatLength(rimHeight, { decimals: 0 })}</span>
+          <span>Dunk ${formatLength(dunkTarget, { decimals: 0 })}</span>
         </div>
       </div>
     `;
@@ -1017,60 +1142,129 @@
     if (jumpTests.length === 0) {
       hist.innerHTML = `<p class="empty-state">No jump tests logged yet.</p>`;
     } else {
+      const metric = isMetric();
       hist.innerHTML = `<ul class="history-list">
-        ${jumpTests.map(t => `<li class="history-item">
+        ${jumpTests.map(t => {
+          const vertIn = Number(Number(t.verticalInches).toFixed(1));
+          const vertCm = inchesToCm(t.verticalInches, 1);
+          const primaryVert = metric ? `${vertCm} cm (${vertIn}")` : `${vertIn}" (${Math.round(t.verticalInches * CM_PER_INCH)} cm)`;
+          const touchStr = formatLength(t.maxTouchInches);
+          return `<li class="history-item">
           <div class="history-main">
-            <span class="history-title">${t.verticalInches}" (${Math.round(t.verticalInches * 2.54)} cm) · ${escapeHtml(t.type)}</span>
-            <span class="history-meta">${escapeHtml(formatDateShort(t.date))} · Touch ${t.maxTouchInches}"</span>
+            <span class="history-title">${primaryVert} · ${escapeHtml(t.type)}</span>
+            <span class="history-meta">${escapeHtml(formatDateShort(t.date))} · Touch ${touchStr}</span>
           </div>
           <button type="button" class="icon-btn" data-delete-jump="${escapeHtml(t.id)}" aria-label="Delete jump test">${ICONS.trash}</button>
-        </li>`).join('')}
+        </li>`;
+        }).join('')}
       </ul>`;
     }
   }
 
-  function renderProfileView() {
+  function renderUnitSwitcher() {
+    const unit = getUnitSystem();
+    const switcher = document.getElementById('unit-switcher');
+    if (switcher) {
+      switcher.dataset.selected = unit;
+      switcher.querySelectorAll('[data-unit-system]').forEach(btn => {
+        const active = btn.dataset.unitSystem === unit;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-checked', String(active));
+        btn.tabIndex = active ? 0 : -1;
+      });
+    }
+    const summaryEl = document.getElementById('unit-system-summary');
+    if (summaryEl) {
+      summaryEl.textContent = unit === 'metric' ? 'Centimeters & kilograms' : 'Inches & pounds';
+    }
+  }
+
+  async function setUnitSystem(nextUnit) {
+    if (nextUnit !== 'metric' && nextUnit !== 'imperial') return;
+    if (!appState?.athleteProfile) return;
+    const prevUnit = getUnitSystem();
+    if (nextUnit === prevUnit) return;
+
+    const switcher = document.getElementById('unit-switcher');
+    if (switcher) {
+      switcher.classList.add('is-switching');
+      clearTimeout(setUnitSystem._animT);
+      setUnitSystem._animT = setTimeout(() => switcher.classList.remove('is-switching'), 400);
+    }
+
+    if (navigator.vibrate) {
+      try { navigator.vibrate(10); } catch {}
+    }
+
+    // Optimistic update so the switcher and values transition immediately
+    appState.athleteProfile.unitSystem = nextUnit;
+    renderJumpView();
+    renderProfileView({ forceInputs: true });
+
+    try {
+      appState = await api('/api/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ unitSystem: nextUnit })
+      });
+      renderJumpView();
+      renderProfileView({ forceInputs: true });
+      showToast(nextUnit === 'metric' ? 'Switched to Metric (cm · kg)' : 'Switched to Imperial (in · lb)');
+    } catch (err) {
+      appState.athleteProfile.unitSystem = prevUnit;
+      renderJumpView();
+      renderProfileView({ forceInputs: true });
+      showToast(err.message || 'Could not update unit preference');
+    }
+  }
+
+  function renderProfileView({ forceInputs = false } = {}) {
+    renderUnitSwitcher();
+
     const equipment = Array.isArray(appState.equipment) ? appState.equipment : [];
-    const ownedCount = equipment.filter(e => e.owned).length;
+    const ownedItems = equipment.filter(e => e.owned);
+    const availableCount = equipment.length - ownedItems.length;
+
     const summaryEl = document.getElementById('equipment-summary');
     if (summaryEl) {
-      summaryEl.textContent = `${ownedCount}/${equipment.length} owned`;
+      summaryEl.textContent = `${ownedItems.length}/${equipment.length} added`;
+    }
+
+    const addEqBtn = document.getElementById('btn-open-add-equipment');
+    if (addEqBtn) {
+      addEqBtn.disabled = availableCount === 0;
+      addEqBtn.title = availableCount === 0 ? 'All program equipment added' : 'Add equipment from catalog';
     }
 
     const listEl = document.getElementById('equipment-list');
     if (listEl) {
-      if (equipment.length === 0) {
-        listEl.innerHTML = `<li class="equipment-row"><p class="empty-state">No equipment configured yet.</p></li>`;
+      if (ownedItems.length === 0) {
+        listEl.innerHTML = `<li class="equipment-empty">
+          <p class="empty-state">No equipment added yet. Tap <strong>Add</strong> to pick gear from the program catalog.</p>
+        </li>`;
       } else {
-        listEl.innerHTML = equipment.map(item => {
+        listEl.innerHTML = ownedItems.map(item => {
           const catLabel = EQUIPMENT_CATEGORY_LABELS[item.category] || 'Other';
-          const steps = computeWeightSteps(item.config);
-          const weightsHtml = steps.length > 0
-            ? `<div class="equipment-weights" aria-label="Available weights">
-                ${steps.map(kg => `<span class="weight-chip">${kg} kg</span>`).join('')}
-              </div>`
+          const chipsHtml = renderEquipmentConfigChips(item);
+          const modelBadge = item.configType === 'vest' && item.config?.label
+            ? `<span class="equipment-badge is-owned">${escapeHtml(item.config.label)}</span>`
             : '';
-          const modelBadge = item.config?.label
-            ? `<span class="equipment-badge ${item.owned ? 'is-owned' : ''}">${escapeHtml(item.config.label)}</span>`
-            : '';
-          return `<li class="equipment-row ${item.owned ? 'is-owned' : 'is-unowned'}">
+          return `<li class="equipment-row is-owned">
             <div class="equipment-main">
               <div class="equipment-title-line">
                 <span class="equipment-name">${escapeHtml(item.name)}</span>
                 ${modelBadge}
                 <span class="equipment-badge">${escapeHtml(catLabel)}</span>
               </div>
-              ${item.notes ? `<p class="equipment-notes">${escapeHtml(item.notes)}</p>` : ''}
-              ${weightsHtml}
+              ${item.description ? `<p class="equipment-notes">${escapeHtml(item.description)}</p>` : ''}
+              ${chipsHtml}
             </div>
             <div class="equipment-controls">
-              <button type="button" class="icon-btn" data-edit-equipment="${escapeHtml(item.id)}" aria-label="Edit ${escapeHtml(item.name)}" title="Edit">
+              <button type="button" class="icon-btn" data-edit-equipment="${escapeHtml(item.id)}" aria-label="Configure ${escapeHtml(item.name)}" title="Configure">
                 ${ICONS.edit}
               </button>
-              ${item.custom ? `<button type="button" class="icon-btn" data-delete-equipment="${escapeHtml(item.id)}" aria-label="Delete ${escapeHtml(item.name)}" title="Delete">${ICONS.trash}</button>` : ''}
-              <label class="switch" title="${item.owned ? 'Owned' : 'Not owned'}">
-                <input type="checkbox" role="switch" data-toggle-equipment="${escapeHtml(item.id)}" ${item.owned ? 'checked' : ''} aria-label="Have ${escapeHtml(item.name)}">
-              </label>
+              <button type="button" class="icon-btn" data-remove-equipment="${escapeHtml(item.id)}" aria-label="Remove ${escapeHtml(item.name)}" title="Remove">
+                ${ICONS.trash}
+              </button>
             </div>
           </li>`;
         }).join('');
@@ -1078,23 +1272,52 @@
     }
 
     const profile = appState.athleteProfile || {};
+    const metric = isMetric();
     const heightIn = profile.heightInches || 76;
     const reachIn = profile.standingReachInches || 100;
     const rimIn = profile.rimHeightInches || 120;
     const targetSessions = profile.targetSessionsPerWeek || 3;
 
+    const unitTag = metric ? 'cm' : 'in';
+    const heightLbl = document.getElementById('label-profile-height');
+    if (heightLbl) heightLbl.textContent = `Height (${unitTag})`;
+    const reachLbl = document.getElementById('label-profile-reach');
+    if (reachLbl) reachLbl.textContent = `Standing Reach (${unitTag})`;
+    const rimLbl = document.getElementById('label-profile-rim');
+    if (rimLbl) rimLbl.textContent = `Rim Height (${unitTag})`;
+
     const heightInput = document.getElementById('profile-height');
-    if (heightInput && document.activeElement !== heightInput) heightInput.value = heightIn;
+    if (heightInput) {
+      heightInput.min = metric ? '140' : '55';
+      heightInput.max = metric ? '229' : '90';
+      if (forceInputs || document.activeElement !== heightInput) {
+        heightInput.value = metric ? inchesToCm(heightIn, 1) : Number(heightIn.toFixed(1));
+      }
+    }
     const reachInput = document.getElementById('profile-reach');
-    if (reachInput && document.activeElement !== reachInput) reachInput.value = reachIn;
+    if (reachInput) {
+      reachInput.min = metric ? '178' : '70';
+      reachInput.max = metric ? '305' : '120';
+      if (forceInputs || document.activeElement !== reachInput) {
+        reachInput.value = metric ? inchesToCm(reachIn, 1) : Number(reachIn.toFixed(1));
+      }
+    }
     const rimInput = document.getElementById('profile-rim');
-    if (rimInput && document.activeElement !== rimInput) rimInput.value = rimIn;
+    if (rimInput) {
+      rimInput.min = metric ? '244' : '96';
+      rimInput.max = metric ? '335' : '132';
+      if (forceInputs || document.activeElement !== rimInput) {
+        rimInput.value = metric ? inchesToCm(rimIn, 1) : Number(rimIn.toFixed(1));
+      }
+    }
     const sessionsInput = document.getElementById('profile-sessions');
-    if (sessionsInput && document.activeElement !== sessionsInput) sessionsInput.value = targetSessions;
+    if (sessionsInput && (forceInputs || document.activeElement !== sessionsInput)) sessionsInput.value = targetSessions;
 
     const previewEl = document.getElementById('profile-cm-preview');
     if (previewEl) {
-      previewEl.textContent = `${Math.round(heightIn * 2.54)} cm · Reach ${Math.round(reachIn * 2.54)} cm`;
+      previewEl.textContent = metric
+        ? `${formatFeetInches(heightIn)} (${Number(heightIn.toFixed(1))}") · Reach ${Number(reachIn.toFixed(1))}"`
+        : `${Math.round(heightIn * CM_PER_INCH)} cm · Reach ${Math.round(reachIn * CM_PER_INCH)} cm`;
     }
 
     renderBasketballScheduleProfile();
@@ -1251,6 +1474,7 @@
       document.querySelectorAll('[data-panel]').forEach(panel => {
         panel.hidden = panel.dataset.panel !== view;
       });
+      updateTimerStripVisibility();
       document.querySelectorAll('[data-view]').forEach(btn => {
         const active = btn.dataset.view === view;
         btn.classList.toggle('is-active', active);
@@ -1549,46 +1773,270 @@
     document.getElementById('dialog-edit-exercise').showModal();
   }
 
-  function updateEquipmentWeightsPreview() {
-    const hasWeights = document.getElementById('eq-has-weights').checked;
-    const fieldsBox = document.getElementById('eq-weight-fields');
-    fieldsBox.hidden = !hasWeights;
-    if (!hasWeights) return;
-
-    const baseKg = Number(document.getElementById('eq-base-kg').value);
-    const plateKg = Number(document.getElementById('eq-plate-kg').value);
-    const plateCount = Number(document.getElementById('eq-plate-count').value);
-    const steps = computeWeightSteps({ baseKg, plateKg, plateCount });
+  function updateVestWeightsPreview() {
     const previewEl = document.getElementById('eq-weights-preview');
+    const baseInput = document.getElementById('eq-base-kg');
+    const plateInput = document.getElementById('eq-plate-kg');
+    const countInput = document.getElementById('eq-plate-count');
+    if (!previewEl || !baseInput || !plateInput || !countInput) return;
+
+    const unit = isMetric() ? 'kg' : 'lb';
+    const steps = computeWeightSteps({
+      baseKg: Number(baseInput.value),
+      plateKg: Number(plateInput.value),
+      plateCount: Number(countInput.value)
+    });
     previewEl.textContent = steps.length > 0
-      ? `Steps: ${steps.map(kg => `${kg} kg`).join(' · ')}`
+      ? `Available steps: ${steps.map(v => `${v} ${unit}`).join(' · ')}`
       : '';
+  }
+
+  function renderEquipmentConfigStep(item) {
+    eqDialogItemId = item.id;
+    document.getElementById('eq-id').value = item.id;
+    document.getElementById('eq-step-pick').hidden = true;
+    document.getElementById('eq-step-config').hidden = false;
+    document.getElementById('btn-eq-back').hidden = eqDialogMode !== 'add';
+    document.getElementById('eq-dialog-title').textContent = eqDialogMode === 'add'
+      ? `Configure ${item.name}`
+      : item.name;
+    const submitBtn = document.getElementById('eq-submit-btn');
+    submitBtn.hidden = false;
+    submitBtn.textContent = eqDialogMode === 'add' ? 'Add Equipment' : 'Save';
+    document.getElementById('eq-config-desc').textContent = item.description || '';
+
+    const container = document.getElementById('eq-config-fields');
+    const cfg = item.config || {};
+    const metric = isMetric();
+    const unit = metric ? 'kg' : 'lb';
+
+    switch (item.configType) {
+      case 'vest': {
+        const activePreset = cfg.preset || 'domyos-6-10';
+        const baseVal = metric ? (cfg.baseKg ?? 6) : kgToLb(cfg.baseKg ?? 6, 1);
+        const plateVal = metric ? (cfg.plateKg ?? 1) : kgToLb(cfg.plateKg ?? 1, 1);
+        container.innerHTML = `
+          <div>
+            <p class="choice-group-label">Quick preset</p>
+            <div class="choice-chips" role="group" aria-label="Weighted vest presets">
+              ${VEST_PRESETS.map(p => `<button type="button" class="choice-chip ${activePreset === p.id ? 'is-selected' : ''}" data-vest-preset="${escapeHtml(p.id)}">${escapeHtml(p.label)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="weight-config-box">
+            <input type="hidden" id="eq-vest-preset" value="${escapeHtml(activePreset)}">
+            <div class="field">
+              <label for="eq-config-label">Model</label>
+              <input id="eq-config-label" type="text" value="${escapeHtml(cfg.label || 'Domyos 6–10 kg')}" required>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="eq-base-kg">Base (${unit})</label>
+                <input id="eq-base-kg" type="number" step="0.5" min="0" max="${metric ? 100 : 220}" value="${baseVal}" required>
+              </div>
+              <div class="field">
+                <label for="eq-plate-kg">Plate (${unit})</label>
+                <input id="eq-plate-kg" type="number" step="0.5" min="0" max="${metric ? 50 : 110}" value="${plateVal}" required>
+              </div>
+              <div class="field">
+                <label for="eq-plate-count">Plates</label>
+                <input id="eq-plate-count" type="number" step="1" min="0" max="30" value="${cfg.plateCount ?? 4}" required>
+              </div>
+            </div>
+            <div class="meta-inline" id="eq-weights-preview"></div>
+          </div>
+        `;
+        updateVestWeightsPreview();
+        break;
+      }
+      case 'bands': {
+        const selected = new Set(Array.isArray(cfg.levels) ? cfg.levels : ['heavy']);
+        container.innerHTML = `
+          <div>
+            <p class="choice-group-label">Which resistance levels do you have?</p>
+            <div class="choice-chips">
+              ${BAND_LEVEL_OPTIONS.map(opt => `<label class="choice-chip">
+                <input type="checkbox" name="eq-band-level" value="${escapeHtml(opt.value)}" ${selected.has(opt.value) ? 'checked' : ''}>
+                <span>${escapeHtml(opt.label)}</span>
+              </label>`).join('')}
+            </div>
+          </div>
+        `;
+        break;
+      }
+      case 'dumbbells': {
+        const style = cfg.style === 'fixed' ? 'fixed' : 'adjustable';
+        const maxVal = metric ? (cfg.maxKg ?? 15) : kgToLb(cfg.maxKg ?? 15, 1);
+        container.innerHTML = `
+          <div>
+            <p class="choice-group-label">Dumbbell type</p>
+            <div class="choice-chips">
+              <label class="choice-chip">
+                <input type="radio" name="eq-db-style" value="adjustable" ${style === 'adjustable' ? 'checked' : ''}>
+                <span>Adjustable</span>
+              </label>
+              <label class="choice-chip">
+                <input type="radio" name="eq-db-style" value="fixed" ${style === 'fixed' ? 'checked' : ''}>
+                <span>Fixed pair</span>
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="eq-db-max">Max weight per dumbbell (${unit})</label>
+            <input id="eq-db-max" type="number" step="0.5" min="1" max="${metric ? 100 : 220}" value="${maxVal}" required>
+          </div>
+        `;
+        break;
+      }
+      case 'box': {
+        const selected = new Set(Array.isArray(cfg.heights) ? cfg.heights : ['low', 'medium']);
+        container.innerHTML = `
+          <div>
+            <p class="choice-group-label">Available box / bench heights</p>
+            <div class="choice-chips">
+              ${BOX_HEIGHT_OPTIONS.map(opt => `<label class="choice-chip">
+                <input type="checkbox" name="eq-box-height" value="${escapeHtml(opt.value)}" ${selected.has(opt.value) ? 'checked' : ''}>
+                <span>${escapeHtml(opt.label)}</span>
+              </label>`).join('')}
+            </div>
+          </div>
+        `;
+        break;
+      }
+      case 'court': {
+        const selected = new Set(Array.isArray(cfg.items) ? cfg.items : ['ball', 'rim-10ft']);
+        container.innerHTML = `
+          <div>
+            <p class="choice-group-label">What do you have access to?</p>
+            <div class="choice-chips">
+              ${COURT_ITEM_OPTIONS.map(opt => `<label class="choice-chip">
+                <input type="checkbox" name="eq-court-item" value="${escapeHtml(opt.value)}" ${selected.has(opt.value) ? 'checked' : ''}>
+                <span>${escapeHtml(opt.label)}</span>
+              </label>`).join('')}
+            </div>
+          </div>
+        `;
+        break;
+      }
+      case 'bar': {
+        const loc = cfg.location === 'gym-park' ? 'gym-park' : 'home';
+        container.innerHTML = `
+          <div>
+            <p class="choice-group-label">Where is your pull-up bar?</p>
+            <div class="choice-chips">
+              <label class="choice-chip">
+                <input type="radio" name="eq-bar-loc" value="home" ${loc === 'home' ? 'checked' : ''}>
+                <span>Home (doorway / wall)</span>
+              </label>
+              <label class="choice-chip">
+                <input type="radio" name="eq-bar-loc" value="gym-park" ${loc === 'gym-park' ? 'checked' : ''}>
+                <span>Gym / Park</span>
+              </label>
+            </div>
+          </div>
+        `;
+        break;
+      }
+      case 'plates': {
+        const maxVal = metric ? (cfg.maxKg ?? 10) : kgToLb(cfg.maxKg ?? 10, 1);
+        container.innerHTML = `
+          <div class="field">
+            <label for="eq-plates-max">Max plate / kettlebell weight (${unit})</label>
+            <input id="eq-plates-max" type="number" step="0.5" min="1" max="${metric ? 200 : 440}" value="${maxVal}" required>
+          </div>
+        `;
+        break;
+      }
+      default:
+        container.innerHTML = '';
+    }
+  }
+
+  function renderEquipmentPickStep() {
+    eqDialogMode = 'add';
+    eqDialogItemId = null;
+    document.getElementById('eq-id').value = '';
+    document.getElementById('eq-step-pick').hidden = false;
+    document.getElementById('eq-step-config').hidden = true;
+    document.getElementById('btn-eq-back').hidden = true;
+    document.getElementById('eq-submit-btn').hidden = true;
+    document.getElementById('eq-dialog-title').textContent = 'Add Equipment';
+
+    const available = (appState.equipment || []).filter(e => !e.owned);
+    const catalogEl = document.getElementById('eq-catalog-list');
+    if (available.length === 0) {
+      catalogEl.innerHTML = `<p class="empty-state">You have added all equipment from the RimReach program.</p>`;
+      return;
+    }
+
+    catalogEl.innerHTML = available.map(item => {
+      const catLabel = EQUIPMENT_CATEGORY_LABELS[item.category] || 'Other';
+      return `<button type="button" class="catalog-option" data-pick-equipment="${escapeHtml(item.id)}">
+        <span class="catalog-option-main">
+          <span class="catalog-option-title">
+            <span>${escapeHtml(item.name)}</span>
+            <span class="equipment-badge">${escapeHtml(catLabel)}</span>
+          </span>
+          <span class="catalog-option-desc">${escapeHtml(item.description || '')}</span>
+        </span>
+        <svg class="catalog-option-chevron" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>`;
+    }).join('');
+  }
+
+  function readEquipmentConfigFromForm(item) {
+    const metric = isMetric();
+    switch (item.configType) {
+      case 'vest': {
+        const rawBase = Number(document.getElementById('eq-base-kg')?.value);
+        const rawPlate = Number(document.getElementById('eq-plate-kg')?.value);
+        return {
+          preset: document.getElementById('eq-vest-preset')?.value || 'custom',
+          label: document.getElementById('eq-config-label')?.value.trim() || 'Weighted Vest',
+          baseKg: metric ? rawBase : lbToKg(rawBase),
+          plateKg: metric ? rawPlate : lbToKg(rawPlate),
+          plateCount: Number(document.getElementById('eq-plate-count')?.value) || 0
+        };
+      }
+      case 'bands': {
+        const levels = [...document.querySelectorAll('input[name="eq-band-level"]:checked')].map(el => el.value);
+        return { levels: levels.length > 0 ? levels : ['heavy'] };
+      }
+      case 'dumbbells': {
+        const style = document.querySelector('input[name="eq-db-style"]:checked')?.value || 'adjustable';
+        const rawMax = Number(document.getElementById('eq-db-max')?.value) || 15;
+        return { style, maxKg: metric ? rawMax : lbToKg(rawMax) };
+      }
+      case 'box': {
+        const heights = [...document.querySelectorAll('input[name="eq-box-height"]:checked')].map(el => el.value);
+        return { heights: heights.length > 0 ? heights : ['low'] };
+      }
+      case 'court': {
+        const items = [...document.querySelectorAll('input[name="eq-court-item"]:checked')].map(el => el.value);
+        return { items: items.length > 0 ? items : ['ball'] };
+      }
+      case 'bar': {
+        const location = document.querySelector('input[name="eq-bar-loc"]:checked')?.value || 'home';
+        return { location };
+      }
+      case 'plates': {
+        const rawMax = Number(document.getElementById('eq-plates-max')?.value) || 10;
+        return { maxKg: metric ? rawMax : lbToKg(rawMax) };
+      }
+      default:
+        return {};
+    }
   }
 
   function openEquipmentDialog(equipmentId = null) {
     const dialog = document.getElementById('dialog-equipment');
-    const titleEl = document.getElementById('eq-dialog-title');
-    const submitBtn = document.getElementById('eq-submit-btn');
-    const item = equipmentId
-      ? (appState.equipment || []).find(e => e.id === equipmentId)
-      : null;
-
-    document.getElementById('eq-id').value = item ? item.id : '';
-    document.getElementById('eq-name').value = item ? item.name : '';
-    document.getElementById('eq-category').value = item ? (item.category || 'other') : 'load';
-    document.getElementById('eq-notes').value = item ? (item.notes || '') : '';
-
-    const hasWeights = Boolean(item && item.config);
-    document.getElementById('eq-has-weights').checked = hasWeights;
-    document.getElementById('eq-config-label').value = item?.config?.label || '';
-    document.getElementById('eq-base-kg').value = item?.config?.baseKg ?? 6;
-    document.getElementById('eq-plate-kg').value = item?.config?.plateKg ?? 1;
-    document.getElementById('eq-plate-count').value = item?.config?.plateCount ?? 4;
-
-    titleEl.textContent = item ? 'Edit Equipment' : 'Add Equipment';
-    submitBtn.textContent = item ? 'Save' : 'Add';
-
-    updateEquipmentWeightsPreview();
+    if (equipmentId) {
+      const item = (appState.equipment || []).find(e => e.id === equipmentId);
+      if (!item) return;
+      eqDialogMode = 'edit';
+      renderEquipmentConfigStep(item);
+    } else {
+      renderEquipmentPickStep();
+    }
     dialog.showModal();
   }
 
@@ -1697,8 +2145,22 @@
     });
 
     document.getElementById('btn-open-jump-dialog').addEventListener('click', () => {
-      document.getElementById('jump-reach').value = appState.athleteProfile.standingReachInches || 100;
-      document.getElementById('jump-touch').value = '';
+      const metric = isMetric();
+      const unitTag = metric ? 'cm' : 'in';
+      const reachLbl = document.getElementById('label-jump-reach');
+      if (reachLbl) reachLbl.textContent = `Reach (${unitTag})`;
+      const touchLbl = document.getElementById('label-jump-touch');
+      if (touchLbl) touchLbl.textContent = `Max Touch (${unitTag})`;
+
+      const reachInput = document.getElementById('jump-reach');
+      const touchInput = document.getElementById('jump-touch');
+      const standingReachIn = appState.athleteProfile.standingReachInches || 100;
+      reachInput.min = metric ? '178' : '70';
+      reachInput.max = metric ? '305' : '120';
+      reachInput.value = metric ? inchesToCm(standingReachIn, 1) : Number(standingReachIn.toFixed(1));
+      touchInput.min = metric ? '200' : '80';
+      touchInput.max = metric ? '410' : '160';
+      touchInput.value = '';
       document.getElementById('jump-notes').value = '';
       document.getElementById('dialog-jump-test').showModal();
     });
@@ -1816,17 +2278,22 @@
       jumpDialog.returnValue = '';
       if (action !== 'save') return;
 
+      const metric = isMetric();
+      const rawReach = Number(document.getElementById('jump-reach').value);
+      const rawTouch = Number(document.getElementById('jump-touch').value);
+
       try {
         appState = await api('/api/jump-tests', {
           method: 'POST',
           body: JSON.stringify({
             type: document.getElementById('jump-type').value,
-            standingReachInches: Number(document.getElementById('jump-reach').value),
-            maxTouchInches: Number(document.getElementById('jump-touch').value),
+            standingReachInches: metric ? cmToInches(rawReach) : rawReach,
+            maxTouchInches: metric ? cmToInches(rawTouch) : rawTouch,
             notes: document.getElementById('jump-notes').value
           })
         });
         renderJumpView();
+        renderProfileView();
         showToast('Saved');
       } catch (err) {
         showToast(err.message);
@@ -1873,25 +2340,46 @@
       openEquipmentDialog(null);
     });
 
-    document.getElementById('eq-has-weights').addEventListener('change', updateEquipmentWeightsPreview);
-    ['eq-base-kg', 'eq-plate-kg', 'eq-plate-count'].forEach(id => {
-      document.getElementById(id).addEventListener('input', updateEquipmentWeightsPreview);
+    document.getElementById('btn-eq-back').addEventListener('click', () => {
+      renderEquipmentPickStep();
     });
 
-    document.getElementById('equipment-list').addEventListener('change', async e => {
-      const toggle = e.target.closest('[data-toggle-equipment]');
-      if (!toggle) return;
-      const id = toggle.dataset.toggleEquipment;
-      const owned = toggle.checked;
-      try {
-        appState = await api(`/api/equipment/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ owned })
-        });
-        renderProfileView();
-      } catch (err) {
-        toggle.checked = !owned;
-        showToast(err.message);
+    document.getElementById('eq-catalog-list').addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick-equipment]');
+      if (!btn) return;
+      const item = (appState.equipment || []).find(eq => eq.id === btn.dataset.pickEquipment);
+      if (item) renderEquipmentConfigStep(item);
+    });
+
+    document.getElementById('eq-config-fields').addEventListener('click', e => {
+      const presetBtn = e.target.closest('[data-vest-preset]');
+      if (!presetBtn) return;
+      const preset = VEST_PRESETS.find(p => p.id === presetBtn.dataset.vestPreset);
+      if (!preset) return;
+
+      document.querySelectorAll('[data-vest-preset]').forEach(btn => {
+        btn.classList.toggle('is-selected', btn === presetBtn);
+      });
+      const presetInput = document.getElementById('eq-vest-preset');
+      if (presetInput) presetInput.value = preset.id;
+
+      if (preset.baseKg !== null) {
+        const metric = isMetric();
+        const labelInput = document.getElementById('eq-config-label');
+        const baseInput = document.getElementById('eq-base-kg');
+        const plateInput = document.getElementById('eq-plate-kg');
+        const countInput = document.getElementById('eq-plate-count');
+        if (labelInput) labelInput.value = preset.label;
+        if (baseInput) baseInput.value = metric ? preset.baseKg : kgToLb(preset.baseKg, 1);
+        if (plateInput) plateInput.value = metric ? preset.plateKg : kgToLb(preset.plateKg, 1);
+        if (countInput) countInput.value = preset.plateCount;
+        updateVestWeightsPreview();
+      }
+    });
+
+    document.getElementById('eq-config-fields').addEventListener('input', e => {
+      if (['eq-base-kg', 'eq-plate-kg', 'eq-plate-count'].includes(e.target.id)) {
+        updateVestWeightsPreview();
       }
     });
 
@@ -1901,14 +2389,15 @@
         openEquipmentDialog(editBtn.dataset.editEquipment);
         return;
       }
-      const delBtn = e.target.closest('[data-delete-equipment]');
-      if (delBtn) {
+      const removeBtn = e.target.closest('[data-remove-equipment]');
+      if (removeBtn) {
         try {
-          appState = await api(`/api/equipment/${encodeURIComponent(delBtn.dataset.deleteEquipment)}`, {
-            method: 'DELETE'
+          appState = await api(`/api/equipment/${encodeURIComponent(removeBtn.dataset.removeEquipment)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ owned: false })
           });
           renderProfileView();
-          showToast('Removed');
+          showToast('Equipment removed');
         } catch (err) {
           showToast(err.message);
         }
@@ -1919,53 +2408,57 @@
     eqDialog.addEventListener('close', async () => {
       const action = eqDialog.returnValue;
       eqDialog.returnValue = '';
-      if (action !== 'save') return;
+      if (action !== 'save' || !eqDialogItemId) return;
 
-      const id = document.getElementById('eq-id').value;
-      const hasWeights = document.getElementById('eq-has-weights').checked;
-      const payload = {
-        name: document.getElementById('eq-name').value.trim(),
-        category: document.getElementById('eq-category').value,
-        notes: document.getElementById('eq-notes').value.trim(),
-        config: hasWeights
-          ? {
-              label: document.getElementById('eq-config-label').value.trim(),
-              baseKg: Number(document.getElementById('eq-base-kg').value),
-              plateKg: Number(document.getElementById('eq-plate-kg').value),
-              plateCount: Number(document.getElementById('eq-plate-count').value)
-            }
-          : null
-      };
+      const item = (appState.equipment || []).find(e => e.id === eqDialogItemId);
+      if (!item) return;
 
+      const config = readEquipmentConfigFromForm(item);
       try {
-        if (id) {
-          appState = await api(`/api/equipment/${encodeURIComponent(id)}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload)
-          });
-          showToast('Saved');
-        } else {
-          appState = await api('/api/equipment', {
-            method: 'POST',
-            body: JSON.stringify({ ...payload, owned: true })
-          });
-          showToast('Equipment added');
-        }
+        appState = await api(`/api/equipment/${encodeURIComponent(item.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ owned: true, config })
+        });
         renderProfileView();
+        showToast(eqDialogMode === 'add' ? `${item.name} added` : 'Configuration saved');
       } catch (err) {
         showToast(err.message);
       }
     });
 
+    const unitSwitcher = document.getElementById('unit-switcher');
+    if (unitSwitcher) {
+      unitSwitcher.addEventListener('click', e => {
+        const btn = e.target.closest('[data-unit-system]');
+        if (!btn) return;
+        setUnitSystem(btn.dataset.unitSystem);
+      });
+
+      unitSwitcher.addEventListener('keydown', e => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        const nextUnit = (e.key === 'Home' || (e.key === 'ArrowLeft' && getUnitSystem() === 'imperial') || (e.key === 'ArrowRight' && getUnitSystem() === 'imperial'))
+          ? 'metric'
+          : 'imperial';
+        const targetBtn = unitSwitcher.querySelector(`[data-unit-system="${nextUnit}"]`);
+        if (targetBtn) targetBtn.focus();
+        setUnitSystem(nextUnit);
+      });
+    }
+
     document.getElementById('form-athlete-profile').addEventListener('submit', async e => {
       e.preventDefault();
+      const metric = isMetric();
+      const rawHeight = Number(document.getElementById('profile-height').value);
+      const rawReach = Number(document.getElementById('profile-reach').value);
+      const rawRim = Number(document.getElementById('profile-rim').value);
       try {
         appState = await api('/api/settings', {
           method: 'PATCH',
           body: JSON.stringify({
-            heightInches: Number(document.getElementById('profile-height').value),
-            standingReachInches: Number(document.getElementById('profile-reach').value),
-            rimHeightInches: Number(document.getElementById('profile-rim').value),
+            heightInches: metric ? cmToInches(rawHeight) : rawHeight,
+            standingReachInches: metric ? cmToInches(rawReach) : rawReach,
+            rimHeightInches: metric ? cmToInches(rawRim) : rawRim,
             targetSessionsPerWeek: Number(document.getElementById('profile-sessions').value)
           })
         });
@@ -2152,6 +2645,21 @@
         openFinishDialog(appState?.load?.nextWorkoutId || selectedWorkoutId);
       }
     });
+
+    const logoutBtn = document.getElementById('btn-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        if (!clerkInstance) return;
+        logoutBtn.disabled = true;
+        try {
+          await clerkInstance.signOut();
+        } catch (err) {
+          showToast(err.message || 'Could not log out');
+        } finally {
+          logoutBtn.disabled = false;
+        }
+      });
+    }
   }
 
   function parseClerkFrontendApi(publishableKey) {
@@ -2199,7 +2707,9 @@
     const shell = document.querySelector('.app-shell');
     const authGate = document.getElementById('auth-gate');
     const appContent = document.getElementById('app-content');
-    const headerAuthSlot = document.getElementById('header-auth-slot');
+    const profileAuthSlot = document.getElementById('profile-auth-slot');
+    const profileAccountName = document.getElementById('profile-account-name');
+    const profileAccountEmail = document.getElementById('profile-account-email');
     const signInMount = document.getElementById('clerk-auth-mount');
 
     const user = clerkInstance && clerkInstance.user;
@@ -2217,8 +2727,16 @@
       appContent.hidden = false;
       requestAnimationFrame(() => positionMobileNavPill(currentView, { immediate: true }));
 
-      if (!userButtonMounted) {
-        headerAuthSlot.innerHTML = '<div id="clerk-user-button"></div>';
+      const displayName = user.fullName
+        || [user.firstName, user.lastName].filter(Boolean).join(' ')
+        || user.username
+        || 'Athlete';
+      const email = user.primaryEmailAddress?.emailAddress || '';
+      if (profileAccountName) profileAccountName.textContent = displayName;
+      if (profileAccountEmail) profileAccountEmail.textContent = email;
+
+      if (!userButtonMounted && profileAuthSlot) {
+        profileAuthSlot.innerHTML = '<div id="clerk-user-button"></div>';
         const userBtnEl = document.getElementById('clerk-user-button');
         clerkInstance.mountUserButton(userBtnEl);
         userButtonMounted = true;
@@ -2249,21 +2767,13 @@
       }
       userButtonMounted = false;
     }
+    if (profileAuthSlot) profileAuthSlot.innerHTML = '';
+    if (profileAccountName) profileAccountName.textContent = 'Account';
+    if (profileAccountEmail) profileAccountEmail.textContent = '';
 
     shell.classList.add('is-signed-out');
     appContent.hidden = true;
     authGate.hidden = false;
-
-    headerAuthSlot.innerHTML = `
-      <button type="button" class="btn btn-ghost auth-btn" id="btn-header-signin">Sign in</button>
-      <button type="button" class="btn btn-primary auth-btn" id="btn-header-signup">Sign up</button>
-    `;
-    document.getElementById('btn-header-signin').addEventListener('click', () => {
-      clerkInstance.openSignIn();
-    });
-    document.getElementById('btn-header-signup').addEventListener('click', () => {
-      clerkInstance.openSignUp();
-    });
 
     if (!signInMounted && signInMount) {
       signInMount.innerHTML = '';

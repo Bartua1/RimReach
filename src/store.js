@@ -71,61 +71,86 @@ function backfillEfforts(workouts) {
   return workouts;
 }
 
-const VALID_EQUIPMENT_CATEGORIES = ['load', 'band', 'surface', 'court', 'other'];
+const VALID_BAND_LEVELS = ['light', 'medium', 'heavy', 'extra-heavy'];
+const VALID_BOX_HEIGHTS = ['low', 'medium', 'high'];
+const VALID_COURT_ITEMS = ['ball', 'rim-10ft', 'rim-adjustable'];
 
-function sanitizeEquipmentConfig(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const baseKg = Number(raw.baseKg);
-  const plateKg = Number(raw.plateKg);
-  const plateCount = Number(raw.plateCount);
-  if (!Number.isFinite(baseKg) || baseKg < 0) return null;
-  return {
-    label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 80) : '',
-    baseKg: Math.min(100, Math.max(0, Number(baseKg.toFixed(2)))),
-    plateKg: Number.isFinite(plateKg) ? Math.min(50, Math.max(0, Number(plateKg.toFixed(2)))) : 0,
-    plateCount: Number.isFinite(plateCount) ? Math.min(30, Math.max(0, Math.round(plateCount))) : 0
-  };
+function sanitizeEquipmentConfig(configType, raw, fallback) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const def = fallback && typeof fallback === 'object' ? fallback : {};
+
+  switch (configType) {
+    case 'vest': {
+      const baseKg = Number(src.baseKg);
+      const plateKg = Number(src.plateKg);
+      const plateCount = Number(src.plateCount);
+      return {
+        preset: typeof src.preset === 'string' ? src.preset.trim().slice(0, 40) : (def.preset || 'custom'),
+        label: typeof src.label === 'string' && src.label.trim() ? src.label.trim().slice(0, 80) : (def.label || 'Weighted Vest'),
+        baseKg: Number.isFinite(baseKg) ? Math.min(100, Math.max(0, Number(baseKg.toFixed(2)))) : (def.baseKg ?? 6),
+        plateKg: Number.isFinite(plateKg) ? Math.min(50, Math.max(0, Number(plateKg.toFixed(2)))) : (def.plateKg ?? 1),
+        plateCount: Number.isFinite(plateCount) ? Math.min(30, Math.max(0, Math.round(plateCount))) : (def.plateCount ?? 4)
+      };
+    }
+    case 'bands': {
+      const list = Array.isArray(src.levels)
+        ? [...new Set(src.levels.filter(l => VALID_BAND_LEVELS.includes(l)))]
+        : (def.levels || ['heavy']);
+      return { levels: list.length > 0 ? list : ['heavy'] };
+    }
+    case 'dumbbells': {
+      const style = ['fixed', 'adjustable'].includes(src.style) ? src.style : (def.style || 'adjustable');
+      const maxKg = Number(src.maxKg);
+      return {
+        style,
+        maxKg: Number.isFinite(maxKg) ? Math.min(100, Math.max(1, Number(maxKg.toFixed(1)))) : (def.maxKg ?? 15)
+      };
+    }
+    case 'box': {
+      const list = Array.isArray(src.heights)
+        ? [...new Set(src.heights.filter(h => VALID_BOX_HEIGHTS.includes(h)))]
+        : (def.heights || ['low']);
+      return { heights: list.length > 0 ? list : ['low'] };
+    }
+    case 'court': {
+      const list = Array.isArray(src.items)
+        ? [...new Set(src.items.filter(i => VALID_COURT_ITEMS.includes(i)))]
+        : (def.items || ['ball']);
+      return { items: list.length > 0 ? list : ['ball'] };
+    }
+    case 'bar': {
+      const location = ['home', 'gym-park'].includes(src.location) ? src.location : (def.location || 'home');
+      return { location };
+    }
+    case 'plates': {
+      const maxKg = Number(src.maxKg);
+      return {
+        maxKg: Number.isFinite(maxKg) ? Math.min(200, Math.max(1, Number(maxKg.toFixed(1)))) : (def.maxKg ?? 10)
+      };
+    }
+    default:
+      return {};
+  }
 }
 
 function backfillEquipment(savedEquipment) {
-  if (!Array.isArray(savedEquipment) || savedEquipment.length === 0) {
-    return structuredClone(DEFAULT_PROGRAM.equipment);
-  }
   const byId = new Map();
-  for (const item of savedEquipment) {
-    if (item && typeof item.id === 'string') {
-      byId.set(item.id, item);
+  if (Array.isArray(savedEquipment)) {
+    for (const item of savedEquipment) {
+      if (item && typeof item.id === 'string') {
+        byId.set(item.id, item);
+      }
     }
   }
-  const merged = [];
-  for (const def of DEFAULT_PROGRAM.equipment) {
+  return DEFAULT_PROGRAM.equipment.map(def => {
     const existing = byId.get(def.id);
-    if (existing) {
-      merged.push({
-        ...structuredClone(def),
-        ...existing,
-        id: def.id,
-        custom: false,
-        owned: Boolean(existing.owned),
-        config: existing.config !== undefined ? sanitizeEquipmentConfig(existing.config) : structuredClone(def.config)
-      });
-      byId.delete(def.id);
-    } else {
-      merged.push(structuredClone(def));
-    }
-  }
-  for (const extra of byId.values()) {
-    merged.push({
-      id: String(extra.id),
-      name: String(extra.name || 'Equipment').trim().slice(0, 80),
-      category: VALID_EQUIPMENT_CATEGORIES.includes(extra.category) ? extra.category : 'other',
-      owned: Boolean(extra.owned),
-      custom: true,
-      config: sanitizeEquipmentConfig(extra.config),
-      notes: String(extra.notes || '').trim().slice(0, 200)
-    });
-  }
-  return merged;
+    if (!existing) return structuredClone(def);
+    return {
+      ...structuredClone(def),
+      owned: Boolean(existing.owned),
+      config: sanitizeEquipmentConfig(def.configType, existing.config, def.config)
+    };
+  });
 }
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -640,12 +665,12 @@ function addExercise(user, workoutId, payload) {
 
 function addJumpTest(user, payload) {
   const data = ensureDataFile(user);
-  const standingReachInches = Number(payload.standingReachInches) || data.athleteProfile.standingReachInches || 100;
-  const maxTouchInches = Number(payload.maxTouchInches);
+  const standingReachInches = Number((Number(payload.standingReachInches) || data.athleteProfile.standingReachInches || 100).toFixed(2));
+  const maxTouchInches = Number(Number(payload.maxTouchInches).toFixed(2));
   if (!Number.isFinite(maxTouchInches) || maxTouchInches <= standingReachInches) {
     throw new Error('Max touch must be greater than standing reach.');
   }
-  const verticalInches = Number((maxTouchInches - standingReachInches).toFixed(1));
+  const verticalInches = Number((maxTouchInches - standingReachInches).toFixed(2));
   const test = {
     id: crypto.randomUUID(),
     date: payload.date || new Date().toISOString(),
@@ -673,22 +698,25 @@ function updateSettings(user, patch) {
   if (typeof patch.currentPhaseId === 'string') {
     data.currentPhaseId = patch.currentPhaseId;
   }
+  if (patch.unitSystem === 'metric' || patch.unitSystem === 'imperial') {
+    data.athleteProfile.unitSystem = patch.unitSystem;
+  }
   if (patch.standingReachInches !== undefined) {
     const val = Number(patch.standingReachInches);
     if (Number.isFinite(val) && val >= 70 && val <= 120) {
-      data.athleteProfile.standingReachInches = val;
+      data.athleteProfile.standingReachInches = Number(val.toFixed(2));
     }
   }
   if (patch.heightInches !== undefined) {
     const val = Number(patch.heightInches);
     if (Number.isFinite(val) && val >= 55 && val <= 90) {
-      data.athleteProfile.heightInches = val;
+      data.athleteProfile.heightInches = Number(val.toFixed(2));
     }
   }
   if (patch.rimHeightInches !== undefined) {
     const val = Number(patch.rimHeightInches);
     if (Number.isFinite(val) && val >= 96 && val <= 132) {
-      data.athleteProfile.rimHeightInches = val;
+      data.athleteProfile.rimHeightInches = Number(val.toFixed(2));
     }
   }
   if (patch.targetSessionsPerWeek !== undefined) {
@@ -701,59 +729,19 @@ function updateSettings(user, patch) {
   return getFullState(user);
 }
 
-function addEquipment(user, payload) {
-  const data = ensureDataFile(user);
-  const name = String(payload.name || '').trim().slice(0, 80);
-  if (!name) {
-    throw new Error('Equipment name is required');
-  }
-  const item = {
-    id: `eq-${crypto.randomBytes(4).toString('hex')}`,
-    name,
-    category: VALID_EQUIPMENT_CATEGORIES.includes(payload.category) ? payload.category : 'other',
-    owned: payload.owned !== undefined ? Boolean(payload.owned) : true,
-    custom: true,
-    config: sanitizeEquipmentConfig(payload.config),
-    notes: String(payload.notes || '').trim().slice(0, 200)
-  };
-  data.equipment.push(item);
-  writeDataAtomic(user, data);
-  return getFullState(user);
-}
-
 function updateEquipment(user, equipmentId, patch) {
   const data = ensureDataFile(user);
   const item = data.equipment.find(e => e.id === equipmentId);
   if (!item) return null;
 
+  const def = DEFAULT_PROGRAM.equipment.find(d => d.id === equipmentId);
   if (patch.owned !== undefined) {
     item.owned = Boolean(patch.owned);
   }
-  if (typeof patch.name === 'string' && patch.name.trim()) {
-    item.name = patch.name.trim().slice(0, 80);
-  }
-  if (VALID_EQUIPMENT_CATEGORIES.includes(patch.category)) {
-    item.category = patch.category;
-  }
-  if (typeof patch.notes === 'string') {
-    item.notes = patch.notes.trim().slice(0, 200);
-  }
   if (patch.config !== undefined) {
-    item.config = patch.config === null ? null : sanitizeEquipmentConfig(patch.config);
+    item.config = sanitizeEquipmentConfig(item.configType, patch.config, def?.config);
   }
 
-  writeDataAtomic(user, data);
-  return getFullState(user);
-}
-
-function deleteEquipment(user, equipmentId) {
-  const data = ensureDataFile(user);
-  const target = data.equipment.find(e => e.id === equipmentId);
-  if (!target) return null;
-  if (!target.custom) {
-    throw new Error('Built-in equipment cannot be deleted; toggle it off instead.');
-  }
-  data.equipment = data.equipment.filter(e => e.id !== equipmentId);
   writeDataAtomic(user, data);
   return getFullState(user);
 }
@@ -860,9 +848,7 @@ module.exports = {
   addJumpTest,
   deleteJumpTest,
   updateSettings,
-  addEquipment,
   updateEquipment,
-  deleteEquipment,
   updateBasketballSchedule,
   setBasketballDateCancelled,
   setBasketballWeekCancelled

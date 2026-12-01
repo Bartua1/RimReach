@@ -3,6 +3,7 @@
 
 const DEFAULT_PROGRAM = {
   athleteProfile: {
+    unitSystem: 'imperial',
     heightInches: 76,
     standingReachInches: 100,
     rimHeightInches: 120,
@@ -28,69 +29,83 @@ const DEFAULT_PROGRAM = {
       id: 'weighted-vest',
       name: 'Weighted Vest',
       category: 'load',
-      owned: true,
-      custom: false,
+      configType: 'vest',
+      owned: false,
+      description: 'Torso load for progressive strength & controlled plyo progressions.',
       config: {
+        preset: 'domyos-6-10',
         label: 'Domyos 6–10 kg',
         baseKg: 6,
         plateKg: 1,
         plateCount: 4
-      },
-      notes: '6 kg base vest + 4 × 1 kg removable plates'
+      }
     },
     {
       id: 'resistance-band',
       name: 'Resistance Band',
       category: 'band',
+      configType: 'bands',
       owned: false,
-      custom: false,
-      config: null,
-      notes: 'Heavy band for Spanish squats, warm-ups & tendon work'
+      description: 'Used for Isometric Spanish Squats, warm-ups & tendon armor.',
+      config: {
+        levels: ['heavy']
+      }
     },
     {
       id: 'dumbbells',
       name: 'Dumbbells',
       category: 'load',
+      configType: 'dumbbells',
       owned: false,
-      custom: false,
-      config: null,
-      notes: 'For Bulgarian split squats, single-leg RDLs & calf raises'
+      description: 'Loads Bulgarian split squats, single-leg RDLs & calf raises.',
+      config: {
+        style: 'adjustable',
+        maxKg: 15
+      }
     },
     {
       id: 'plyo-box',
       name: 'Plyo Box / Sturdy Bench',
       category: 'surface',
+      configType: 'box',
       owned: false,
-      custom: false,
-      config: null,
-      notes: 'For box jumps, low-box depth jumps & split squats'
+      description: 'Used for box jumps, low-box depth jumps & split squats.',
+      config: {
+        heights: ['low', 'medium']
+      }
     },
     {
       id: 'basketball',
       name: 'Basketball & Hoop',
       category: 'court',
+      configType: 'court',
       owned: false,
-      custom: false,
-      config: null,
-      notes: 'For max approach rim touches & pickup runs'
+      description: 'Used for max approach rim touches & pickup runs.',
+      config: {
+        items: ['ball', 'rim-10ft']
+      }
     },
     {
       id: 'pullup-bar',
       name: 'Pull-up Bar',
       category: 'other',
+      configType: 'bar',
       owned: false,
-      custom: false,
-      config: null,
-      notes: 'For hanging knee raises & core work'
+      description: 'Used for hanging knee raises & core bracing.',
+      config: {
+        location: 'home'
+      }
     },
     {
       id: 'weight-plates',
       name: 'Weight Plates / Kettlebell',
       category: 'load',
+      configType: 'plates',
       owned: false,
-      custom: false,
-      config: null,
-      notes: 'Extra load for squats, hinges & calf raises'
+      description: 'Optional extra load for Spanish squats, hinges & calf raises.',
+      config: {
+        maxKg: 10
+      }
     }
   ],
   phases: [
