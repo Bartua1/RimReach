@@ -205,7 +205,9 @@
     restClock: '<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2.5 1.5"></path></svg>',
     close: '<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>',
     gear: '<svg aria-hidden="true" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"></path><path d="M21 21l-1-1"></path><path d="M3 3l1 1"></path><path d="M18 22l4-4"></path><path d="M2 6l4-4"></path><path d="M3 10l7-7"></path><path d="M14 21l7-7"></path></svg>',
-    plusSmall: '<svg aria-hidden="true" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
+    plusSmall: '<svg aria-hidden="true" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
+    checkSmall: '<svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+    basketball: '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path><path d="M3 12h18"></path><path d="M5.6 5.6c3.2 3.2 3.2 9.6 0 12.8"></path><path d="M18.4 5.6c-3.2 3.2-3.2 9.6 0 12.8"></path></svg>'
   };
 
   let appState = null;
@@ -450,10 +452,35 @@
     return data;
   }
 
+  function isCourtDayToday() {
+    if (!appState?.basketballSchedule) return Boolean(appState?.load?.isCourtDayToday);
+    const todayStatus = getBasketballStatusForDate(appState.basketballSchedule, toLocalDateKey(new Date()));
+    return Boolean(todayStatus.scheduled && !todayStatus.cancelled);
+  }
+
+  function getNextPlyoWorkoutId() {
+    return appState?.load?.nextPlyoWorkoutId || 'day-a';
+  }
+
+  function getCompletedCycleWorkoutIds() {
+    if (Array.isArray(appState?.load?.completedCycleWorkoutIds)) {
+      return new Set(appState.load.completedCycleWorkoutIds);
+    }
+    const cycle = ['day-a', 'day-b', 'day-c'];
+    const idx = cycle.indexOf(getNextPlyoWorkoutId());
+    return new Set(idx > 0 ? cycle.slice(0, idx) : []);
+  }
+
+  function getRecommendedWorkoutId() {
+    if (isCourtDayToday()) return 'day-pickup';
+    return getNextPlyoWorkoutId();
+  }
+
   async function refreshState() {
     appState = await api('/api/state');
-    if (getSessionElapsedMs() === 0 && !liveSession.running && appState.load?.nextWorkoutId) {
-      selectedWorkoutId = appState.load.nextWorkoutId;
+    const recommendedId = getRecommendedWorkoutId();
+    if (getSessionElapsedMs() === 0 && !liveSession.running && recommendedId) {
+      selectedWorkoutId = recommendedId;
       liveSession.workoutId = selectedWorkoutId;
     } else if (liveSession.workoutId) {
       selectedWorkoutId = liveSession.workoutId;
@@ -693,17 +720,97 @@
   }
 
   function renderTrainView() {
-    const { workouts, load } = appState;
+    const { workouts } = appState;
+    const plyoWorkouts = workouts.filter(w => w.id !== 'day-pickup');
+    const courtWorkout = workouts.find(w => w.id === 'day-pickup');
+
+    const courtToday = isCourtDayToday();
+    const recommendedWorkoutId = getRecommendedWorkoutId();
+    const completedCycleIds = getCompletedCycleWorkoutIds();
 
     const selector = document.getElementById('workout-selector');
-    selector.innerHTML = workouts.map(w => {
-      const isSelected = w.id === selectedWorkoutId;
-      const isNext = w.id === load.nextWorkoutId;
-      return `<button type="button" class="seg-btn ${isSelected ? 'is-selected' : ''}" data-select-workout="${escapeHtml(w.id)}" aria-pressed="${isSelected}">
-        <span>${escapeHtml(w.code)}</span>
-        ${isNext ? '<span class="next-dot" title="Next up" aria-label="Next up"></span>' : ''}
-      </button>`;
-    }).join('');
+    const renderKey = workouts.map(w => `${w.id}:${w.code}`).join('|');
+
+    if (selector.dataset.renderedKey !== renderKey) {
+      selector.dataset.renderedKey = renderKey;
+      const plyoButtonsHtml = plyoWorkouts.map((w, idx) => `
+        <button type="button" class="seg-btn" data-select-workout="${escapeHtml(w.id)}" data-plyo-index="${idx}" aria-pressed="false">
+          <span class="cycle-check" hidden aria-hidden="true">${ICONS.checkSmall}</span>
+          <span class="seg-btn-label">${escapeHtml(w.code)}</span>
+          <span class="next-dot" hidden title="Today's training" aria-label="Today's training"></span>
+        </button>
+      `).join('');
+
+      const courtHtml = courtWorkout ? `
+        <button type="button" class="court-day-btn" data-select-workout="${escapeHtml(courtWorkout.id)}" aria-pressed="false">
+          <span class="court-day-icon" aria-hidden="true">${ICONS.basketball}</span>
+          <span class="court-day-label">${escapeHtml(courtWorkout.code)}</span>
+          <span class="next-dot" hidden title="Today's court day" aria-label="Today's court day"></span>
+        </button>
+      ` : '';
+
+      selector.innerHTML = `
+        <div class="plyo-slider" style="--plyo-count: ${Math.max(1, plyoWorkouts.length)}" role="group" aria-label="Plyometric training cycle">
+          <div class="plyo-slider-thumb" aria-hidden="true"></div>
+          ${plyoButtonsHtml}
+        </div>
+        ${courtHtml}
+      `;
+    }
+
+    const plyoSlider = selector.querySelector('.plyo-slider');
+    const selectedPlyoIndex = plyoWorkouts.findIndex(w => w.id === selectedWorkoutId);
+    if (plyoSlider) {
+      if (selectedPlyoIndex >= 0) {
+        plyoSlider.style.setProperty('--active-index', String(selectedPlyoIndex));
+        plyoSlider.classList.remove('is-inactive');
+      } else {
+        plyoSlider.classList.add('is-inactive');
+      }
+    }
+
+    selector.querySelectorAll('.seg-btn[data-select-workout]').forEach(btn => {
+      const id = btn.dataset.selectWorkout;
+      const isSelected = id === selectedWorkoutId;
+      const isCycleDone = completedCycleIds.has(id);
+      const isTodayTarget = id === recommendedWorkoutId;
+
+      btn.classList.toggle('is-selected', isSelected);
+      btn.classList.toggle('is-cycle-done', isCycleDone);
+      btn.setAttribute('aria-pressed', String(isSelected));
+      if (isTodayTarget) {
+        btn.title = "Today's recommended training";
+      } else if (isCycleDone) {
+        btn.title = 'Completed in current cycle';
+      } else {
+        btn.removeAttribute('title');
+      }
+
+      const checkEl = btn.querySelector('.cycle-check');
+      if (checkEl) checkEl.hidden = !isCycleDone;
+
+      const dotEl = btn.querySelector('.next-dot');
+      if (dotEl) dotEl.hidden = !isTodayTarget;
+    });
+
+    const courtBtn = selector.querySelector('.court-day-btn[data-select-workout]');
+    if (courtBtn) {
+      const id = courtBtn.dataset.selectWorkout;
+      const isSelected = id === selectedWorkoutId;
+      const isTodayTarget = id === recommendedWorkoutId;
+
+      courtBtn.classList.toggle('is-selected', isSelected);
+      courtBtn.classList.toggle('is-court-today', courtToday);
+      courtBtn.setAttribute('aria-pressed', String(isSelected));
+      if (courtToday) {
+        courtBtn.title = "Today's scheduled court day";
+      } else {
+        courtBtn.title = 'Pickup / Court session';
+      }
+
+      const dotEl = courtBtn.querySelector('.next-dot');
+      if (dotEl) dotEl.hidden = !isTodayTarget;
+    }
 
     const workout = workouts.find(w => w.id === selectedWorkoutId) || workouts[0];
     const totalSets = workout.exercises.reduce((sum, e) => sum + (e.sets || 1), 0);
@@ -2419,7 +2526,7 @@
           })
         });
         appState = res.state;
-        liveSession = createBlankLiveSession(appState.load.nextWorkoutId || 'day-a');
+        liveSession = createBlankLiveSession(getRecommendedWorkoutId());
         selectedWorkoutId = liveSession.workoutId;
         saveLiveSession();
         stopRestTimer();
@@ -2929,7 +3036,7 @@
 
       const quickLogBtn = e.target.closest('[data-cal-quick-log]');
       if (quickLogBtn) {
-        openFinishDialog(appState?.load?.nextWorkoutId || selectedWorkoutId);
+        openFinishDialog(getRecommendedWorkoutId() || selectedWorkoutId);
       }
     });
 

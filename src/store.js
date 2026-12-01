@@ -543,14 +543,30 @@ function computeTrainingLoad(data) {
     }
   }
 
-  // Suggest next workout based on most recent plyo session
-  const lastPlyo = data.sessions.find(s => s.workoutId !== 'day-pickup');
+  // Suggest next workout based on most recent plyo session & today's basketball schedule
   const cycle = ['day-a', 'day-b', 'day-c'];
-  let nextWorkoutId = 'day-a';
+  const plyoSessions = data.sessions
+    .filter(s => cycle.includes(s.workoutId))
+    .sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+  const lastPlyo = plyoSessions[0] || null;
+  let nextPlyoWorkoutId = 'day-a';
   if (lastPlyo) {
     const idx = cycle.indexOf(lastPlyo.workoutId);
-    nextWorkoutId = idx >= 0 ? cycle[(idx + 1) % cycle.length] : 'day-a';
+    nextPlyoWorkoutId = idx >= 0 ? cycle[(idx + 1) % cycle.length] : 'day-a';
   }
+  const nextPlyoIdx = cycle.indexOf(nextPlyoWorkoutId);
+  const completedCycleWorkoutIds = nextPlyoIdx > 0 ? cycle.slice(0, nextPlyoIdx) : [];
+
+  const schedule = sanitizeBasketballSchedule(data.basketballSchedule);
+  const todayKey = toLocalDateKey(now);
+  const todayDate = parseDateKey(todayKey);
+  const isCourtDayToday = Boolean(
+    schedule.enabled &&
+    todayDate &&
+    schedule.days.includes(todayDate.getDay()) &&
+    !isBasketballDateCancelled(schedule, todayKey)
+  );
+  const nextWorkoutId = isCourtDayToday ? 'day-pickup' : nextPlyoWorkoutId;
 
   const allCompletedTimestamps = [
     ...data.sessions.map(s => new Date(s.completedAt).getTime()),
@@ -579,6 +595,9 @@ function computeTrainingLoad(data) {
     maxConsecutiveDays,
     chronicWeeklyMinutes,
     nextWorkoutId,
+    nextPlyoWorkoutId,
+    completedCycleWorkoutIds,
+    isCourtDayToday,
     hoursSinceLastSession,
     targets: {
       minWeeklyMinutes: profile.minWeeklyMinutes,
