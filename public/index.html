@@ -17,15 +17,15 @@
     <div class="app-loader-stack">
       <svg class="app-loader-svg" viewBox="0 0 210 185" aria-hidden="true">
         <line x1="18" y1="168" x2="192" y2="168" stroke="#E6EAF0" stroke-width="2" stroke-linecap="round"></line>
-        <ellipse class="app-loader-ripple" cx="48" cy="168" rx="18" ry="5" fill="none" stroke="#D94F18" stroke-width="2"></ellipse>
-        <ellipse class="app-loader-shadow" cx="0" cy="168" rx="16" ry="4" fill="#141B29"></ellipse>
+        <ellipse id="app-loader-ripple" cx="48" cy="168" rx="18" ry="5" fill="none" stroke="#D94F18" stroke-width="2" opacity="0"></ellipse>
+        <ellipse id="app-loader-shadow" cx="0" cy="168" rx="16" ry="4" fill="#141B29" opacity="0"></ellipse>
 
         <rect x="170" y="38" width="7" height="54" rx="3.5" fill="#CBD3DF"></rect>
         <rect x="163" y="73" width="9" height="4.5" rx="2" fill="#94A3B8"></rect>
 
         <g class="app-loader-hoop-flex">
           <ellipse cx="136" cy="76" rx="24" ry="5.5" fill="none" stroke="#BD4110" stroke-width="3.4"></ellipse>
-          <g class="app-loader-net" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" fill="none">
+          <g id="app-loader-net" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" fill="none">
             <path d="M115 78 L122 115"></path>
             <path d="M125 80 L129 117"></path>
             <path d="M136 81 L136 118"></path>
@@ -37,25 +37,21 @@
           </g>
         </g>
 
-        <g class="app-loader-pos">
-          <g class="app-loader-squash">
-            <g class="app-loader-spin">
-              <circle cx="0" cy="0" r="14" fill="#D94F18"></circle>
-              <clipPath id="app-loader-ball-clip"><circle cx="0" cy="0" r="14"></circle></clipPath>
-              <g clip-path="url(#app-loader-ball-clip)" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round">
-                <line x1="0" y1="-15" x2="0" y2="15"></line>
-                <line x1="-15" y1="0" x2="15" y2="0"></line>
-                <path d="M-10 -11 C-3 -4 -3 4 -10 11"></path>
-                <path d="M10 -11 C3 -4 3 4 10 11"></path>
-              </g>
-            </g>
+        <g id="app-loader-ball" transform="translate(48 154)">
+          <circle cx="0" cy="0" r="14" fill="#D94F18"></circle>
+          <clipPath id="app-loader-ball-clip"><circle cx="0" cy="0" r="14"></circle></clipPath>
+          <g clip-path="url(#app-loader-ball-clip)" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round">
+            <line x1="0" y1="-15" x2="0" y2="15"></line>
+            <line x1="-15" y1="0" x2="15" y2="0"></line>
+            <path d="M-10 -11 C-3 -4 -3 4 -10 11"></path>
+            <path d="M10 -11 C3 -4 3 4 10 11"></path>
           </g>
         </g>
 
         <g class="app-loader-hoop-flex">
           <path d="M112 76 A24 5.5 0 0 0 160 76" fill="none" stroke="#D94F18" stroke-width="4.2" stroke-linecap="round"></path>
         </g>
-        <g class="app-loader-sparks" stroke="#D94F18" stroke-width="2.2" stroke-linecap="round">
+        <g id="app-loader-sparks" stroke="#D94F18" stroke-width="2.2" stroke-linecap="round" opacity="0">
           <line x1="106" y1="68" x2="98" y2="62"></line>
           <line x1="104" y1="80" x2="95" y2="83"></line>
           <line x1="164" y1="65" x2="171" y2="58"></line>

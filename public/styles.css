@@ -1143,6 +1143,52 @@ h1, h2 {
   display: none;
 }
 
+/* Bottom Footer: Sets on left, Effort dot + text on bottom right */
+.ex-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.65rem;
+  margin-block-start: auto;
+  padding-block-start: 0.1rem;
+}
+
+.ex-effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  margin-inline-start: auto;
+  font-size: 0.74rem;
+  font-weight: 650;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.ex-effort-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ex-effort--soft {
+  color: #0284C7;
+}
+
+.ex-effort--controlled {
+  color: #64748B;
+}
+
+.ex-effort--high {
+  color: #D97706;
+}
+
+.ex-effort--max {
+  color: #DC2626;
+}
+
 /* Dialog Muscle & Gear Chip Pickers */
 .picker-chips {
   display: flex;
@@ -3095,145 +3141,8 @@ dialog::backdrop {
   color: var(--ink-primary);
 }
 
-.app-loader-pos {
-  animation: appLoaderPos 2.3s cubic-bezier(0.35, 0, 0.25, 1) infinite;
-}
-
-.app-loader-squash {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: appLoaderSquash 2.3s ease-in-out infinite;
-}
-
-.app-loader-spin {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: appLoaderSpin 2.3s linear infinite;
-}
-
-.app-loader-ripple {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: appLoaderRipple 2.3s ease-out infinite;
-}
-
-.app-loader-shadow {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: appLoaderShadow 2.3s ease-in-out infinite;
-}
-
-.app-loader-hoop-flex {
-  transform-origin: 170px 76px;
-  animation: appLoaderRimFlex 2.3s ease-out infinite;
-}
-
-.app-loader-net {
-  transform-box: fill-box;
-  transform-origin: 50% 0%;
-  animation: appLoaderNetWhip 2.3s ease-out infinite;
-}
-
-.app-loader-sparks {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: appLoaderSparks 2.3s ease-out infinite;
-}
-
-@keyframes appLoaderPos {
-  0%   { transform: translate(34px, 118px); opacity: 0; }
-  7%   { transform: translate(40px, 134px); opacity: 1; }
-  18%  { transform: translate(48px, 154px); opacity: 1; }
-  44%  { transform: translate(116px, 24px); opacity: 1; }
-  53%  { transform: translate(134px, 26px); opacity: 1; }
-  62%  { transform: translate(136px, 76px); opacity: 1; }
-  76%  { transform: translate(136px, 152px); opacity: 1; }
-  86%  { transform: translate(144px, 132px); opacity: 0.7; }
-  95%  { transform: translate(152px, 148px); opacity: 0; }
-  100% { transform: translate(34px, 118px); opacity: 0; }
-}
-
-@keyframes appLoaderSquash {
-  0%, 12% { transform: scale(1, 1); }
-  18%     { transform: scale(1.26, 0.74); }
-  26%     { transform: scale(0.86, 1.16); }
-  45%, 54%{ transform: scale(1.03, 0.98); }
-  62%     { transform: scale(0.86, 1.18); }
-  76%     { transform: scale(1.2, 0.8); }
-  86%, 100%{ transform: scale(1, 1); }
-}
-
-@keyframes appLoaderSpin {
-  0%   { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-@keyframes appLoaderRipple {
-  0%, 16% { transform: scale(0.5); opacity: 0; }
-  19%     { transform: scale(0.85); opacity: 0.8; }
-  40%     { transform: scale(2.4); opacity: 0; }
-  100%    { transform: scale(2.4); opacity: 0; }
-}
-
-@keyframes appLoaderShadow {
-  0%      { transform: translate(34px, 0) scale(0.6); opacity: 0; }
-  18%     { transform: translate(48px, 0) scale(1.15); opacity: 0.28; }
-  48%     { transform: translate(124px, 0) scale(0.45); opacity: 0.08; }
-  76%     { transform: translate(136px, 0) scale(1.1); opacity: 0.26; }
-  95%,100%{ transform: translate(150px, 0) scale(0.5); opacity: 0; }
-}
-
-@keyframes appLoaderRimFlex {
-  0%, 60% { transform: rotate(0deg); }
-  65%     { transform: rotate(-10deg); }
-  71%     { transform: rotate(5deg); }
-  77%     { transform: rotate(-2.5deg); }
-  84%,100%{ transform: rotate(0deg); }
-}
-
-@keyframes appLoaderNetWhip {
-  0%, 60% { transform: scaleX(1) scaleY(1) skewX(0deg); }
-  66%     { transform: scaleX(1.24) scaleY(0.88) skewX(-6deg); }
-  74%     { transform: scaleX(0.88) scaleY(1.14) skewX(5deg); }
-  82%     { transform: scaleX(1.06) scaleY(0.96) skewX(-2deg); }
-  92%,100%{ transform: scaleX(1) scaleY(1) skewX(0deg); }
-}
-
-@keyframes appLoaderSparks {
-  0%, 59% { transform: scale(0.4); opacity: 0; }
-  63%     { transform: scale(1); opacity: 1; }
-  75%     { transform: scale(1.45); opacity: 0; }
-  100%    { transform: scale(1.45); opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .app-loader {
     transition: opacity 150ms ease;
-  }
-
-  .app-loader-pos,
-  .app-loader-squash,
-  .app-loader-spin,
-  .app-loader-ripple,
-  .app-loader-shadow,
-  .app-loader-hoop-flex,
-  .app-loader-net,
-  .app-loader-sparks {
-    animation: none;
-  }
-
-  .app-loader-pos {
-    transform: translate(136px, 54px);
-    opacity: 1;
-  }
-
-  .app-loader-ripple,
-  .app-loader-sparks {
-    opacity: 0;
-  }
-
-  .app-loader-shadow {
-    transform: translate(136px, 0) scale(0.85);
-    opacity: 0.16;
   }
 }

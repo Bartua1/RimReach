@@ -968,8 +968,14 @@
         </div>
 
         <div class="ex-body">
+          <div class="ex-title-wrap">
+            ${titleHtml}
+          </div>
+
           <div class="ex-bar">
-            <span class="effort-pill ${effort.cls}">${ex.effort === 'max' ? ICONS.flame : ''}${effort.label}</span>
+            <div class="ex-specs">
+              ${ex.sets} × ${escapeHtml(ex.reps)}${ex.restSec > 0 ? ` · ${ex.restSec}s rest` : ''}
+            </div>
             <div class="ex-actions">
               ${exElapsedSec > 0 || isTiming ? `<span class="ex-timer-pill" data-ex-timer="${escapeHtml(ex.id)}">${formatDuration(exElapsedSec)}</span>` : ''}
               <button type="button" class="icon-btn ${isTiming ? 'is-active' : ''}" data-time-exercise="${escapeHtml(ex.id)}" aria-label="${isTiming ? 'Stop timing' : 'Time'} ${escapeHtml(ex.name)}" title="Time exercise">
@@ -982,21 +988,19 @@
             </div>
           </div>
 
-          <div class="ex-title-wrap">
-            ${titleHtml}
-          </div>
-
-          <div class="ex-specs">
-            ${ex.sets} × ${escapeHtml(ex.reps)}${ex.restSec > 0 ? ` · ${ex.restSec}s rest` : ''}
-          </div>
-
           ${renderExerciseGearRow(ex)}
           ${renderExerciseMuscleTags(muscles)}
 
           ${ex.cues ? `<p class="ex-cue" ${cueOpen ? '' : 'hidden'}>${escapeHtml(ex.cues)}</p>` : ''}
 
-          <div class="set-checks" role="group" aria-label="Sets for ${escapeHtml(ex.name)}">
-            ${setButtons}
+          <div class="ex-footer">
+            <div class="set-checks" role="group" aria-label="Sets for ${escapeHtml(ex.name)}">
+              ${setButtons}
+            </div>
+            <span class="ex-effort ex-effort--${escapeHtml(ex.effort || 'controlled')}">
+              <span class="ex-effort-dot" aria-hidden="true"></span>
+              <span>${effort.label}</span>
+            </span>
           </div>
         </div>
       </li>`;
@@ -3213,6 +3217,124 @@
   }
 
   const appBootStartedAt = performance.now();
+  let appLoaderRafId = null;
+
+  function sampleTrack(frames, t) {
+    if (t <= frames[0][0]) return frames[0][1];
+    for (let i = 0; i < frames.length - 1; i++) {
+      const [t0, v0] = frames[i];
+      const [t1, v1] = frames[i + 1];
+      if (t <= t1) {
+        const span = t1 - t0;
+        const p = span > 0 ? (t - t0) / span : 0;
+        // Smoothstep easing for fluid physical motion
+        const e = p * p * (3 - 2 * p);
+        return v0 + (v1 - v0) * e;
+      }
+    }
+    return frames[frames.length - 1][1];
+  }
+
+  function startAppLoaderAnimation() {
+    const loader = document.getElementById('app-loader');
+    const ball = document.getElementById('app-loader-ball');
+    const ripple = document.getElementById('app-loader-ripple');
+    const shadow = document.getElementById('app-loader-shadow');
+    const net = document.getElementById('app-loader-net');
+    const sparks = document.getElementById('app-loader-sparks');
+    const hoops = document.querySelectorAll('.app-loader-hoop-flex');
+
+    if (!loader || !ball) return;
+
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cycleMs = 2300;
+    const startTime = performance.now();
+
+    const posX = [[0, 34], [0.07, 40], [0.18, 48], [0.44, 116], [0.53, 134], [0.62, 136], [0.76, 136], [0.86, 144], [0.95, 152], [1, 34]];
+    const posY = [[0, 118], [0.07, 134], [0.18, 154], [0.44, 24], [0.53, 26], [0.62, 76], [0.76, 152], [0.86, 132], [0.95, 148], [1, 118]];
+    const ballOp = [[0, 0], [0.07, 1], [0.76, 1], [0.86, 0.7], [0.95, 0], [1, 0]];
+    const sqX = [[0, 1], [0.12, 1], [0.18, 1.26], [0.26, 0.86], [0.45, 1.03], [0.54, 1.03], [0.62, 0.86], [0.76, 1.2], [0.86, 1], [1, 1]];
+    const sqY = [[0, 1], [0.12, 1], [0.18, 0.74], [0.26, 1.16], [0.45, 0.98], [0.54, 0.98], [0.62, 1.18], [0.76, 0.8], [0.86, 1], [1, 1]];
+    const ripScale = [[0, 0.5], [0.16, 0.5], [0.19, 0.85], [0.40, 2.4], [1, 2.4]];
+    const ripOp = [[0, 0], [0.16, 0], [0.19, 0.8], [0.40, 0], [1, 0]];
+    const rimDegTrack = [[0, 0], [0.60, 0], [0.65, -10], [0.71, 5], [0.77, -2.5], [0.84, 0], [1, 0]];
+    const netSx = [[0, 1], [0.60, 1], [0.66, 1.24], [0.74, 0.88], [0.82, 1.06], [0.92, 1], [1, 1]];
+    const netSy = [[0, 1], [0.60, 1], [0.66, 0.88], [0.74, 1.14], [0.82, 0.96], [0.92, 1], [1, 1]];
+    const netSk = [[0, 0], [0.60, 0], [0.66, -6], [0.74, 5], [0.82, -2], [0.92, 0], [1, 0]];
+    const spScale = [[0, 0.4], [0.59, 0.4], [0.63, 1], [0.75, 1.45], [1, 1.45]];
+    const spOp = [[0, 0], [0.59, 0], [0.63, 1], [0.75, 0], [1, 0]];
+
+    function tick(now) {
+      if (loader.hidden) {
+        appLoaderRafId = null;
+        return;
+      }
+
+      if (prefersReducedMotion) {
+        // Gentle low-motion float when OS Reduce Motion is enabled
+        const phase = ((now - startTime) % 1800) / 1800;
+        const bob = Math.sin(phase * Math.PI * 2) * 4;
+        ball.setAttribute('transform', `translate(136 ${(52 + bob).toFixed(2)})`);
+        ball.setAttribute('opacity', '1');
+        if (shadow) {
+          shadow.setAttribute('transform', 'translate(136 168) scale(0.85 1) translate(0 -168)');
+          shadow.setAttribute('opacity', '0.16');
+        }
+        appLoaderRafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      const t = ((now - startTime) % cycleMs) / cycleMs;
+
+      const x = sampleTrack(posX, t);
+      const y = sampleTrack(posY, t);
+      const op = sampleTrack(ballOp, t);
+      const sx = sampleTrack(sqX, t);
+      const sy = sampleTrack(sqY, t);
+      const rot = t * 360;
+
+      ball.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) rotate(${rot.toFixed(1)})`);
+      ball.setAttribute('opacity', op.toFixed(3));
+
+      if (ripple) {
+        const rs = sampleTrack(ripScale, t);
+        const ro = sampleTrack(ripOp, t);
+        ripple.setAttribute('transform', `translate(48 168) scale(${rs.toFixed(3)}) translate(-48 -168)`);
+        ripple.setAttribute('opacity', ro.toFixed(3));
+      }
+
+      if (shadow) {
+        const heightRatio = Math.max(0, Math.min(1, (154 - y) / 130));
+        const shS = 1.15 - heightRatio * 0.7;
+        const shO = (0.28 - heightRatio * 0.2) * op;
+        shadow.setAttribute('transform', `translate(${x.toFixed(2)} 168) scale(${shS.toFixed(3)} 1) translate(0 -168)`);
+        shadow.setAttribute('opacity', shO.toFixed(3));
+      }
+
+      const rimDeg = sampleTrack(rimDegTrack, t);
+      hoops.forEach((el) => {
+        el.setAttribute('transform', `rotate(${rimDeg.toFixed(2)} 170 76)`);
+      });
+
+      if (net) {
+        const nsx = sampleTrack(netSx, t);
+        const nsy = sampleTrack(netSy, t);
+        const nsk = sampleTrack(netSk, t);
+        net.setAttribute('transform', `translate(136 78) scale(${nsx.toFixed(3)} ${nsy.toFixed(3)}) skewX(${nsk.toFixed(2)}) translate(-136 -78)`);
+      }
+
+      if (sparks) {
+        const sps = sampleTrack(spScale, t);
+        const spo = sampleTrack(spOp, t);
+        sparks.setAttribute('transform', `translate(136 74) scale(${sps.toFixed(3)}) translate(-136 -74)`);
+        sparks.setAttribute('opacity', spo.toFixed(3));
+      }
+
+      appLoaderRafId = window.requestAnimationFrame(tick);
+    }
+
+    appLoaderRafId = window.requestAnimationFrame(tick);
+  }
 
   function dismissAppLoader() {
     const loader = document.getElementById('app-loader');
@@ -3227,11 +3349,17 @@
       loader.classList.add('is-dismissed');
       const finish = () => {
         loader.hidden = true;
+        if (appLoaderRafId !== null) {
+          window.cancelAnimationFrame(appLoaderRafId);
+          appLoaderRafId = null;
+        }
       };
       loader.addEventListener('transitionend', finish, { once: true });
       window.setTimeout(finish, 500);
     }, waitMs);
   }
+
+  startAppLoaderAnimation();
 
   document.addEventListener('DOMContentLoaded', async () => {
     initDialogFallbacks();
