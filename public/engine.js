@@ -411,6 +411,9 @@
       ? Number((recent7.reduce((sum, s) => sum + (Number.isFinite(Number(s.kneeSoreness)) ? Number(s.kneeSoreness) : 2), 0) / recent7.length).toFixed(1))
       : null;
 
+    const todayKey = toLocalDateKey(now);
+    const todayDate = parseDateKey(todayKey);
+
     const uniqueDayKeys = [...new Set([
       ...recent7.map(s => toLocalDateKey(s.completedAt)),
       ...bball7.map(s => s.dateKey)
@@ -428,6 +431,25 @@
         streak = diffDays === 1 ? streak + 1 : 1;
       }
       if (streak > maxConsecutiveDays) maxConsecutiveDays = streak;
+    }
+
+    const activeDayKeySet = new Set([
+      ...recent28.map(s => toLocalDateKey(s.completedAt)),
+      ...bball28.map(s => s.dateKey)
+    ]);
+    const yesterdayDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1, 12, 0, 0, 0);
+    const yesterdayKey = toLocalDateKey(yesterdayDate);
+
+    let currentConsecutiveDays = 0;
+    let cursorDate = null;
+    if (activeDayKeySet.has(todayKey)) {
+      cursorDate = new Date(todayDate);
+    } else if (activeDayKeySet.has(yesterdayKey)) {
+      cursorDate = new Date(yesterdayDate);
+    }
+    while (cursorDate && activeDayKeySet.has(toLocalDateKey(cursorDate))) {
+      currentConsecutiveDays += 1;
+      cursorDate.setDate(cursorDate.getDate() - 1);
     }
 
     const total28Minutes =
@@ -463,8 +485,8 @@
     if (avgSoreness7 !== null && avgSoreness7 >= 7) {
       overtrainingSignals.push(`Elevated knee/Achilles soreness (${avgSoreness7}/10)`);
     }
-    if (maxConsecutiveDays >= 3) {
-      overtrainingSignals.push(`${maxConsecutiveDays} consecutive jumping/court days logged`);
+    if (currentConsecutiveDays >= 3) {
+      overtrainingSignals.push(`${currentConsecutiveDays} consecutive jumping/court days logged`);
     }
 
     const cautionSignals = [];
@@ -480,7 +502,7 @@
     if (avgSoreness7 !== null && avgSoreness7 >= 5 && avgSoreness7 < 7) {
       cautionSignals.push(`Moderate tendon soreness (${avgSoreness7}/10)`);
     }
-    if (maxConsecutiveDays === 2) {
+    if (currentConsecutiveDays === 2) {
       cautionSignals.push('Back-to-back jumping/court days detected');
     }
 
@@ -532,8 +554,6 @@
     const completedCycleWorkoutIds = nextPlyoIdx > 0 ? cycle.slice(0, nextPlyoIdx) : [];
 
     const schedule = sanitizeBasketballSchedule(data.basketballSchedule);
-    const todayKey = toLocalDateKey(now);
-    const todayDate = parseDateKey(todayKey);
     const isCourtDayToday = Boolean(
       schedule.enabled &&
       todayDate &&
@@ -567,6 +587,7 @@
       avgRpe7,
       avgSoreness7,
       maxConsecutiveDays,
+      currentConsecutiveDays,
       chronicWeeklyMinutes,
       nextWorkoutId,
       nextPlyoWorkoutId,

@@ -161,3 +161,6 @@ data/
 
 # Production guidelines
 production_guidelines.md
+
+# Local production data sync script
+sync-prod-data.sh
