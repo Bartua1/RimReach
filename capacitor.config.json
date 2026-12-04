@@ -1,0 +1,17 @@
+{
+  "appId": "com.rimreach.app",
+  "appName": "RimReach",
+  "webDir": "public",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#FFFFFF",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#D94F18",
+      "sound": "default"
+    }
+  }
+}

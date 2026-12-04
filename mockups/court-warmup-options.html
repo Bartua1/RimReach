@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RimReach — Court Warmup Check-in (5 Options)</title>
+  <style>
+    :root {
+      --bg-page: #FFFFFF;
+      --bg-canvas: #F3F5F8;
+      --bg-subtle: #F4F6F9;
+      --border-subtle: #E6EAF0;
+      --border-strong: #CBD3DF;
+
+      --ink-primary: #141B29;
+      --ink-secondary: #4D596B;
+      --ink-muted: #768296;
+
+      --accent-court: #D94F18;
+      --accent-court-hover: #BD4110;
+      --accent-court-soft: #FFF0E8;
+
+      --status-optimal: #0E7C55;
+      --status-optimal-bg: #E8F7F1;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.25rem;
+      margin-bottom: 1.75rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .page-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.45rem, 3vw, 1.9rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin: 0 0 0.25rem;
+    }
+
+    .page-subtitle {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--ink-secondary);
+      max-width: 60ch;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .control-group {
+      display: inline-flex;
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.38rem 0.78rem;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .ctrl-btn:hover { color: var(--ink-primary); }
+    .ctrl-btn.is-active { background: var(--ink-primary); color: #FFFFFF; }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .options-grid.is-wide {
+      grid-template-columns: 1fr;
+      max-width: 740px;
+      margin-inline: auto;
+    }
+
+    .option-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: 0 2px 12px rgba(20, 27, 41, 0.04);
+    }
+
+    .option-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .option-name {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .option-tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+      padding: 0.18rem 0.55rem;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .option-desc {
+      margin: -0.55rem 0 0;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+
+    /* Realistic RimReach Phone Frame */
+    .app-preview {
+      background: var(--bg-page);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 0.95rem 0.95rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Realistic Context: Day A/B/C + Court (selected) */
+    .ctx-selector {
+      display: flex;
+      gap: 0.45rem;
+      pointer-events: none;
+    }
+
+    .ctx-plyo {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 3px;
+    }
+
+    .ctx-seg {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-align: center;
+      padding: 0.42rem 0.25rem;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.24rem;
+    }
+
+    .ctx-court {
+      padding: 0 0.72rem;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(217, 79, 24, 0.52);
+      background: #FFFFFF;
+      color: var(--ink-primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      box-shadow: 0 2px 8px rgba(217, 79, 24, 0.12);
+      transition: border-color 200ms ease, box-shadow 200ms ease;
+    }
+
+    .ctx-court-icon {
+      color: var(--accent-court);
+      display: inline-flex;
+    }
+
+    .ctx-court-check {
+      color: var(--status-optimal);
+      display: none;
+    }
+
+    .app-preview.is-done .ctx-court-check {
+      display: inline-flex;
+    }
+
+    .app-preview.is-done .ctx-court {
+      border-color: rgba(14, 124, 85, 0.45);
+      box-shadow: 0 2px 8px rgba(14, 124, 85, 0.12);
+    }
+
+    .ctx-heading-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.05rem;
+    }
+
+    .ctx-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .ctx-h1 {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .ctx-sub {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .ctx-add-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Compact Reference Exercise Cards (Timer-Free) */
+    .ctx-exercises {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .ctx-ex {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.62rem 0.78rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: #FFFFFF;
+      transition: opacity 200ms ease, border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .ctx-ex-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .ctx-ex-name {
+      font-size: 0.84rem;
+      font-weight: 650;
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .ctx-ex-spec {
+      font-size: 0.73rem;
+      color: var(--ink-muted);
+    }
+
+    .ctx-ex-effort {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      font-size: 0.7rem;
+      font-weight: 650;
+      color: #0284C7;
+      white-space: nowrap;
+    }
+
+    .ctx-ex-effort--high {
+      color: #D97706;
+    }
+
+    .ctx-ex-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .app-preview.is-done .ctx-ex[data-warmup="true"] {
+      background: #FAFDFB;
+      border-color: rgba(14, 124, 85, 0.22);
+    }
+
+    .app-preview.is-done .ctx-ex[data-warmup="true"] .ctx-ex-name {
+      color: var(--ink-secondary);
+    }
+
+    .ctx-ex-done-check {
+      color: var(--status-optimal);
+      display: none;
+    }
+
+    .app-preview.is-done .ctx-ex[data-warmup="true"] .ctx-ex-done-check {
+      display: inline-flex;
+    }
+
+    /* =====================================================================
+       OPTION 1: BORDERLESS TOP CHECK-IN BAR (Exact Twin of Option 3C Clock)
+       ===================================================================== */
+    .o1-bar {
+      position: relative;
+      padding: 0.15rem 0.1rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1.5px solid var(--border-subtle);
+    }
+
+    .o1-rail {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1.5px;
+      height: 2px;
+      background: var(--status-optimal);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-preview.is-done .o1-rail {
+      transform: scaleX(1);
+    }
+
+    .o1-left {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+
+    .o1-status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      flex-shrink: 0;
+      transition: background-color 200ms ease, box-shadow 200ms ease;
+    }
+
+    .app-preview.is-done .o1-status-dot {
+      background: var(--status-optimal);
+      box-shadow: 0 0 0 4px rgba(14, 124, 85, 0.14);
+    }
+
+    .o1-display {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      color: var(--ink-primary);
+      transition: color 180ms ease;
+    }
+
+    .app-preview.is-done .o1-display {
+      color: var(--status-optimal);
+    }
+
+    .o1-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .o1-undo {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(8px) scale(0.8);
+      transition: opacity 200ms ease, transform 280ms cubic-bezier(0.22, 1.18, 0.36, 1), background-color 140ms ease, color 140ms ease;
+    }
+
+    .app-preview.is-done .o1-undo {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+
+    .o1-undo:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+
+    .o1-pill {
+      appearance: none;
+      border: 0;
+      background: var(--accent-court);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      min-height: 38px;
+      padding: 0 1.05rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.36rem;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(217, 79, 24, 0.22);
+      transition: background-color 200ms ease, box-shadow 200ms ease, transform 130ms ease;
+    }
+
+    .o1-pill:hover { background: var(--accent-court-hover); }
+    .o1-pill:active { transform: scale(0.96); }
+
+    .app-preview.is-done .o1-pill {
+      background: var(--status-optimal);
+      box-shadow: 0 2px 8px rgba(14, 124, 85, 0.22);
+    }
+
+    .app-preview.is-done .o1-pill:hover {
+      background: #0B6847;
+    }
+
+    /* =====================================================================
+       OPTION 2: INLINE HEADING ACTION (Zero Extra Bar)
+       ===================================================================== */
+    .o2-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .o2-pill {
+      appearance: none;
+      border: 1.5px solid var(--border-strong);
+      background: #FFFFFF;
+      color: var(--ink-primary);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 650;
+      min-height: 34px;
+      padding: 0 0.85rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      transition: all 180ms ease;
+    }
+
+    .o2-pill:hover {
+      border-color: var(--accent-court);
+      color: var(--accent-court);
+      background: var(--accent-court-soft);
+    }
+
+    .o2-pill:active { transform: scale(0.96); }
+
+    .o2-circle {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1.8px solid currentColor;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 180ms ease, border-color 180ms ease;
+    }
+
+    .o2-circle svg {
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 150ms ease, transform 200ms cubic-bezier(0.22, 1.2, 0.36, 1);
+    }
+
+    .app-preview.is-done .o2-pill {
+      background: var(--status-optimal);
+      border-color: var(--status-optimal);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(14, 124, 85, 0.2);
+    }
+
+    .app-preview.is-done .o2-circle {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: transparent;
+    }
+
+    .app-preview.is-done .o2-circle svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* =====================================================================
+       OPTION 3: FLOATING BOTTOM CHECK-IN DOCK (Thumb-Zone)
+       ===================================================================== */
+    .o3-dock-wrap {
+      margin-top: 0.15rem;
+      padding-top: 0.2rem;
+    }
+
+    .o3-dock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.45rem 0.45rem 0.45rem 0.95rem;
+      border-radius: var(--radius-pill);
+      background: #FFFFFF;
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 6px 20px rgba(20, 27, 41, 0.08), 0 1px 2px rgba(20, 27, 41, 0.04);
+      transition: border-color 200ms ease, box-shadow 200ms ease;
+    }
+
+    .app-preview.is-done .o3-dock {
+      border-color: rgba(14, 124, 85, 0.3);
+      box-shadow: 0 6px 20px rgba(14, 124, 85, 0.1);
+    }
+
+    .o3-dock-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .o3-dock-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .o3-dock-sub {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+    }
+
+    .app-preview.is-done .o3-dock-sub {
+      color: var(--status-optimal);
+      font-weight: 600;
+    }
+
+    .o3-dock-btn {
+      appearance: none;
+      border: 0;
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 650;
+      min-height: 36px;
+      padding: 0 1rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.34rem;
+      cursor: pointer;
+      transition: background-color 180ms ease, transform 130ms ease;
+    }
+
+    .o3-dock-btn:active { transform: scale(0.96); }
+
+    .app-preview.is-done .o3-dock-btn {
+      background: var(--status-optimal);
+    }
+
+    /* =====================================================================
+       OPTION 4: BORDERLESS HAIRLINE + TACTILE SWITCH
+       ===================================================================== */
+    .o4-bar {
+      position: relative;
+      padding: 0.25rem 0.1rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1.5px solid var(--border-subtle);
+    }
+
+    .o4-label-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.08rem;
+    }
+
+    .o4-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .o4-sub {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+
+    .app-preview.is-done .o4-sub {
+      color: var(--status-optimal);
+      font-weight: 600;
+    }
+
+    .o4-switch-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .o4-switch-text {
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--ink-muted);
+      transition: color 180ms ease;
+    }
+
+    .app-preview.is-done .o4-switch-text {
+      color: var(--status-optimal);
+    }
+
+    .o4-track {
+      width: 50px;
+      height: 28px;
+      border-radius: var(--radius-pill);
+      background: #DCE2EC;
+      padding: 3px;
+      display: inline-flex;
+      align-items: center;
+      transition: background-color 200ms ease;
+    }
+
+    .app-preview.is-done .o4-track {
+      background: var(--status-optimal);
+    }
+
+    .o4-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(20, 27, 41, 0.2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--status-optimal);
+      transform: translateX(0);
+      transition: transform 240ms cubic-bezier(0.22, 1.2, 0.36, 1);
+    }
+
+    .app-preview.is-done .o4-thumb {
+      transform: translateX(22px);
+    }
+
+    .o4-thumb svg {
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+
+    .app-preview.is-done .o4-thumb svg {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       OPTION 5: COMPACT DARK ARENA STRIP (Scoreboard Check-in)
+       ===================================================================== */
+    .o5-bar {
+      background: #141B29;
+      color: #FFFFFF;
+      border-radius: 14px;
+      padding: 0.65rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      box-shadow: 0 6px 18px rgba(20, 27, 41, 0.14);
+      transition: box-shadow 220ms ease;
+    }
+
+    .app-preview.is-done .o5-bar {
+      box-shadow: 0 6px 20px rgba(14, 124, 85, 0.22);
+    }
+
+    .o5-left {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+
+    .o5-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #475569;
+      flex-shrink: 0;
+      transition: background-color 200ms ease, box-shadow 200ms ease;
+    }
+
+    .app-preview.is-done .o5-dot {
+      background: #22C55E;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
+    }
+
+    .o5-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .o5-title {
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #FFFFFF;
+    }
+
+    .o5-sub {
+      font-size: 0.72rem;
+      color: #94A3B8;
+    }
+
+    .app-preview.is-done .o5-sub {
+      color: #86EFAC;
+    }
+
+    .o5-btn {
+      appearance: none;
+      border: 0;
+      background: var(--accent-court);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 650;
+      min-height: 34px;
+      padding: 0 0.9rem;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      cursor: pointer;
+      transition: background-color 180ms ease, transform 130ms ease;
+    }
+
+    .o5-btn:hover { background: #E85A22; }
+    .o5-btn:active { transform: scale(0.96); }
+
+    .app-preview.is-done .o5-btn {
+      background: rgba(34, 197, 94, 0.18);
+      color: #86EFAC;
+      border: 1px solid rgba(34, 197, 94, 0.38);
+    }
+
+    .app-preview.is-done .o5-btn:hover {
+      background: rgba(34, 197, 94, 0.26);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">Court Warmup Check-in — 5 Style Options</h1>
+        <p class="page-subtitle">Click inside any phone frame to toggle Done / Not done, or use the global controls to compare all 5 side-by-side.</p>
+      </div>
+      <div class="controls-bar">
+        <div class="control-group" role="group" aria-label="Global warmup state">
+          <button type="button" class="ctrl-btn is-active" data-global-state="false">Not done</button>
+          <button type="button" class="ctrl-btn" data-global-state="true">Done</button>
+        </div>
+        <div class="control-group" role="group" aria-label="Layout width">
+          <button type="button" class="ctrl-btn is-active" data-layout="grid">Grid</button>
+          <button type="button" class="ctrl-btn" data-layout="wide">Wide</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="options-grid" id="options-grid">
+
+      <!-- OPTION 1: BORDERLESS TOP CHECK-IN BAR (3C TWIN) -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">1. Borderless Top Bar (3C Twin)</h2>
+          <span class="option-tag">Matches Clock Bar</span>
+        </div>
+        <p class="option-desc">Sits in the exact borderless top slot as the Option 3C timer bar. Bold status on the left, court-orange pill button on the right, green rail + ghost undo when done.</p>
+
+        <div class="app-preview" data-preview="opt1">
+          <div class="o1-bar">
+            <div class="o1-left">
+              <span class="o1-status-dot" aria-hidden="true"></span>
+              <span class="o1-display" data-o1-label>Not done</span>
+            </div>
+            <div class="o1-controls">
+              <button type="button" class="o1-undo" data-set-done="false" aria-label="Undo warmup" title="Mark not done">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+              </button>
+              <button type="button" class="o1-pill" data-toggle-done>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span data-o1-btn-text>Mark Done</span>
+              </button>
+            </div>
+            <div class="o1-rail" aria-hidden="true"></div>
+          </div>
+
+          <div class="ctx-selector">
+            <div class="ctx-plyo">
+              <span class="ctx-seg">Day A</span>
+              <span class="ctx-seg">Day B</span>
+              <span class="ctx-seg">Day C</span>
+            </div>
+            <div class="ctx-court">
+              <span class="ctx-court-check"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span class="ctx-court-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg></span>
+              <span>Court</span>
+            </div>
+          </div>
+
+          <div class="ctx-heading-row">
+            <div class="ctx-title-group">
+              <h3 class="ctx-h1">Pickup Basketball</h3>
+              <span class="ctx-sub" data-ctx-sub>Warmup · Not done</span>
+            </div>
+            <span class="ctx-add-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></span>
+          </div>
+
+          <div class="ctx-exercises">
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Isometric Wall Sit
+                </span>
+                <span class="ctx-ex-spec">2 × 30s hold · 30s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Bodyweight Calf Raises
+                </span>
+                <span class="ctx-ex-spec">2 × 15 reps · 20s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 2: INLINE HEADING ACTION -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">2. Inline Header Pill</h2>
+          <span class="option-tag">Zero Extra Bar</span>
+        </div>
+        <p class="option-desc">Removes the top bar completely on Court day. A single crisp check-circle pill sits right beside the Pickup Basketball title — zero clutter, maximum space.</p>
+
+        <div class="app-preview" data-preview="opt2">
+          <div class="ctx-selector">
+            <div class="ctx-plyo">
+              <span class="ctx-seg">Day A</span>
+              <span class="ctx-seg">Day B</span>
+              <span class="ctx-seg">Day C</span>
+            </div>
+            <div class="ctx-court">
+              <span class="ctx-court-check"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span class="ctx-court-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg></span>
+              <span>Court</span>
+            </div>
+          </div>
+
+          <div class="ctx-heading-row">
+            <div class="ctx-title-group">
+              <h3 class="ctx-h1">Pickup Basketball</h3>
+            </div>
+            <div class="o2-head-actions">
+              <button type="button" class="o2-pill" data-toggle-done>
+                <span class="o2-circle">
+                  <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
+                <span data-o2-text>Warmup</span>
+              </button>
+              <span class="ctx-add-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></span>
+            </div>
+          </div>
+
+          <div class="ctx-exercises">
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Isometric Wall Sit
+                </span>
+                <span class="ctx-ex-spec">2 × 30s hold · 30s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Bodyweight Calf Raises
+                </span>
+                <span class="ctx-ex-spec">2 × 15 reps · 20s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+            <div class="ctx-ex">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">Pickup Runs / Full-Court</span>
+                <span class="ctx-ex-spec">1 × 45–75 min</span>
+              </div>
+              <span class="ctx-ex-effort ctx-ex-effort--high"><span class="ctx-ex-dot"></span>High</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 3: FLOATING BOTTOM THUMB DOCK -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">3. Floating Thumb-Zone Capsule</h2>
+          <span class="option-tag">One-Handed</span>
+        </div>
+        <p class="option-desc">Keeps the top completely clean for reading your drills, with a sleek floating pill capsule at the bottom so you can tap Done effortlessly with your thumb.</p>
+
+        <div class="app-preview" data-preview="opt3">
+          <div class="ctx-selector">
+            <div class="ctx-plyo">
+              <span class="ctx-seg">Day A</span>
+              <span class="ctx-seg">Day B</span>
+              <span class="ctx-seg">Day C</span>
+            </div>
+            <div class="ctx-court">
+              <span class="ctx-court-check"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span class="ctx-court-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg></span>
+              <span>Court</span>
+            </div>
+          </div>
+
+          <div class="ctx-heading-row">
+            <div class="ctx-title-group">
+              <h3 class="ctx-h1">Pickup Basketball</h3>
+              <span class="ctx-sub" data-ctx-sub>Warmup · Not done</span>
+            </div>
+            <span class="ctx-add-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></span>
+          </div>
+
+          <div class="ctx-exercises">
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Isometric Wall Sit
+                </span>
+                <span class="ctx-ex-spec">2 × 30s hold · 30s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Bodyweight Calf Raises
+                </span>
+                <span class="ctx-ex-spec">2 × 15 reps · 20s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+          </div>
+
+          <div class="o3-dock-wrap">
+            <div class="o3-dock">
+              <div class="o3-dock-label">
+                <span class="o3-dock-title">Court Warmup</span>
+                <span class="o3-dock-sub" data-o3-sub>Not done today</span>
+              </div>
+              <button type="button" class="o3-dock-btn" data-toggle-done>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span data-o3-btn>Mark Done</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 4: BORDERLESS HAIRLINE + TACTILE SWITCH -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">4. Borderless Hairline Switch</h2>
+          <span class="option-tag">Minimal Binary</span>
+        </div>
+        <p class="option-desc">Clean borderless top row like the timer bar, paired with a smooth iOS-style switch. Instantly communicates binary Done / Not done with zero extra chrome.</p>
+
+        <div class="app-preview" data-preview="opt4">
+          <div class="o4-bar">
+            <div class="o4-label-wrap">
+              <span class="o4-title">Court Warmup</span>
+              <span class="o4-sub" data-o4-sub>Today · Not done</span>
+            </div>
+            <button type="button" class="o4-switch-btn" data-toggle-done role="switch" aria-checked="false">
+              <span class="o4-switch-text" data-o4-text>Not done</span>
+              <span class="o4-track" aria-hidden="true">
+                <span class="o4-thumb">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
+              </span>
+            </button>
+          </div>
+
+          <div class="ctx-selector">
+            <div class="ctx-plyo">
+              <span class="ctx-seg">Day A</span>
+              <span class="ctx-seg">Day B</span>
+              <span class="ctx-seg">Day C</span>
+            </div>
+            <div class="ctx-court">
+              <span class="ctx-court-check"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span class="ctx-court-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg></span>
+              <span>Court</span>
+            </div>
+          </div>
+
+          <div class="ctx-heading-row">
+            <div class="ctx-title-group">
+              <h3 class="ctx-h1">Pickup Basketball</h3>
+              <span class="ctx-sub" data-ctx-sub>Warmup · Not done</span>
+            </div>
+            <span class="ctx-add-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></span>
+          </div>
+
+          <div class="ctx-exercises">
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Isometric Wall Sit
+                </span>
+                <span class="ctx-ex-spec">2 × 30s hold · 30s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Bodyweight Calf Raises
+                </span>
+                <span class="ctx-ex-spec">2 × 15 reps · 20s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- OPTION 5: COMPACT DARK ARENA STRIP -->
+      <article class="option-card">
+        <div class="option-meta">
+          <h2 class="option-name">5. Dark Arena Check-in Strip</h2>
+          <span class="option-tag">High Contrast</span>
+        </div>
+        <p class="option-desc">Compact dark slate strip at the top with a live status dot and crisp action pill. Visually separates Court day from Plyo days at a glance.</p>
+
+        <div class="app-preview" data-preview="opt5">
+          <div class="o5-bar">
+            <div class="o5-left">
+              <span class="o5-dot" aria-hidden="true"></span>
+              <div class="o5-text">
+                <span class="o5-title">Court Warmup</span>
+                <span class="o5-sub" data-o5-sub>Not done today</span>
+              </div>
+            </div>
+            <button type="button" class="o5-btn" data-toggle-done>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span data-o5-btn>Mark Done</span>
+            </button>
+          </div>
+
+          <div class="ctx-selector">
+            <div class="ctx-plyo">
+              <span class="ctx-seg">Day A</span>
+              <span class="ctx-seg">Day B</span>
+              <span class="ctx-seg">Day C</span>
+            </div>
+            <div class="ctx-court">
+              <span class="ctx-court-check"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+              <span class="ctx-court-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18"></path></svg></span>
+              <span>Court</span>
+            </div>
+          </div>
+
+          <div class="ctx-heading-row">
+            <div class="ctx-title-group">
+              <h3 class="ctx-h1">Pickup Basketball</h3>
+              <span class="ctx-sub" data-ctx-sub>Warmup · Not done</span>
+            </div>
+            <span class="ctx-add-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></span>
+          </div>
+
+          <div class="ctx-exercises">
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Isometric Wall Sit
+                </span>
+                <span class="ctx-ex-spec">2 × 30s hold · 30s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+            <div class="ctx-ex" data-warmup="true">
+              <div class="ctx-ex-main">
+                <span class="ctx-ex-name">
+                  <span class="ctx-ex-done-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  Bodyweight Calf Raises
+                </span>
+                <span class="ctx-ex-spec">2 × 15 reps · 20s rest</span>
+              </div>
+              <span class="ctx-ex-effort"><span class="ctx-ex-dot"></span>Soft</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+    </main>
+  </div>
+
+  <script>
+    function applyPreviewState(preview, done) {
+      preview.classList.toggle('is-done', done);
+      preview.dataset.done = String(done);
+
+      const ctxSub = preview.querySelector('[data-ctx-sub]');
+      if (ctxSub) ctxSub.textContent = done ? 'Warmup · Done today' : 'Warmup · Not done';
+
+      // Option 1
+      const o1Label = preview.querySelector('[data-o1-label]');
+      const o1Btn = preview.querySelector('[data-o1-btn-text]');
+      if (o1Label) o1Label.textContent = done ? 'Done' : 'Not done';
+      if (o1Btn) o1Btn.textContent = done ? 'Done' : 'Mark Done';
+
+      // Option 2
+      const o2Text = preview.querySelector('[data-o2-text]');
+      if (o2Text) o2Text.textContent = done ? 'Done' : 'Warmup';
+
+      // Option 3
+      const o3Sub = preview.querySelector('[data-o3-sub]');
+      const o3Btn = preview.querySelector('[data-o3-btn]');
+      if (o3Sub) o3Sub.textContent = done ? 'Completed today' : 'Not done today';
+      if (o3Btn) o3Btn.textContent = done ? 'Done' : 'Mark Done';
+
+      // Option 4
+      const o4Sub = preview.querySelector('[data-o4-sub]');
+      const o4Text = preview.querySelector('[data-o4-text]');
+      const o4Switch = preview.querySelector('[role="switch"]');
+      if (o4Sub) o4Sub.textContent = done ? 'Today · Completed' : 'Today · Not done';
+      if (o4Text) o4Text.textContent = done ? 'Done' : 'Not done';
+      if (o4Switch) o4Switch.setAttribute('aria-checked', String(done));
+
+      // Option 5
+      const o5Sub = preview.querySelector('[data-o5-sub]');
+      const o5Btn = preview.querySelector('[data-o5-btn]');
+      if (o5Sub) o5Sub.textContent = done ? 'Completed today' : 'Not done today';
+      if (o5Btn) o5Btn.textContent = done ? 'Done' : 'Mark Done';
+    }
+
+    document.querySelectorAll('.app-preview').forEach(preview => {
+      applyPreviewState(preview, false);
+
+      preview.addEventListener('click', e => {
+        const setBtn = e.target.closest('[data-set-done]');
+        if (setBtn) {
+          applyPreviewState(preview, setBtn.dataset.setDone === 'true');
+          return;
+        }
+        const toggleBtn = e.target.closest('[data-toggle-done]');
+        if (toggleBtn) {
+          const next = preview.dataset.done !== 'true';
+          applyPreviewState(preview, next);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-global-state]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const done = btn.dataset.globalState === 'true';
+        document.querySelectorAll('[data-global-state]').forEach(b => b.classList.toggle('is-active', b === btn));
+        document.querySelectorAll('.app-preview').forEach(p => applyPreviewState(p, done));
+      });
+    });
+
+    document.querySelectorAll('[data-layout]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const wide = btn.dataset.layout === 'wide';
+        document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('is-active', b === btn));
+        document.getElementById('options-grid').classList.toggle('is-wide', wide);
+      });
+    });
+  </script>
+</body>
+</html>

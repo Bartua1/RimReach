@@ -218,6 +218,9 @@
   const WEEKDAY_MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
   let calendarMonthDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let selectedCalendarDateKey = null;
+  let volumeChartDays = [];
+  let volumeChartActiveKey = null;
+  let volumeChartPinnedKey = null;
   let bballDraftDays = null;
 
   let liveSession = loadLiveSession();
@@ -436,6 +439,11 @@
   }
 
   async function api(url, options = {}) {
+    const storage = window.RimReachStorage;
+    if (storage && storage.getStorageMode() === 'device') {
+      return storage.handleLocalApi(url, options);
+    }
+
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     if (clerkInstance && clerkInstance.session) {
       const token = await clerkInstance.session.getToken();
@@ -443,7 +451,8 @@
         headers.Authorization = `Bearer ${token}`;
       }
     }
-    const res = await fetch(url, {
+    const resolvedUrl = storage ? storage.resolveApiUrl(url) : url;
+    const res = await fetch(resolvedUrl, {
       ...options,
       headers
     });
@@ -510,7 +519,30 @@
     renderAll();
   }
 
-  // --- Timers ---
+  // --- Timers & Native Live Activities ---
+  function pushNativeTimerState() {
+    const native = window.RimReachNative;
+    if (!native || !native.isNative()) return;
+
+    const workouts = appState?.workouts || [];
+    const workout = workouts.find(w => w.id === (liveSession.workoutId || selectedWorkoutId))
+      || workouts.find(w => w.id === selectedWorkoutId);
+    const activeEx = (workout?.exercises || []).find(e => e.id === liveSession.activeExerciseId);
+
+    const activeRestEnd = restEndAt && restEndAt > Date.now() ? restEndAt : 0;
+    const restSubtitle = activeRestEnd ? getRestDoneSubtitle(restTarget) : '';
+
+    native.syncLiveActivity({
+      workoutCode: workout?.code || 'RimReach',
+      workoutTitle: workout?.title || 'Workout',
+      exerciseName: activeEx?.name || '',
+      isRunning: Boolean(liveSession.running),
+      elapsedMs: getSessionElapsedMs(),
+      restEndAtMs: activeRestEnd,
+      restSubtitle
+    });
+  }
+
   function commitActiveExerciseTime() {
     if (liveSession.activeExerciseId && liveSession.activeExerciseStartedAt) {
       const delta = Math.max(0, Date.now() - liveSession.activeExerciseStartedAt);
@@ -529,6 +561,8 @@
       liveSession.activeExerciseStartedAt = null;
       saveLiveSession();
       renderTimerStrip();
+      window.RimReachNative?.triggerHaptic('light');
+      pushNativeTimerState();
     } else {
       liveSession.workoutId = selectedWorkoutId;
       liveSession.running = true;
@@ -538,6 +572,8 @@
       }
       saveLiveSession();
       renderTimerStrip();
+      window.RimReachNative?.triggerHaptic('medium');
+      pushNativeTimerState();
     }
   }
 
@@ -558,12 +594,15 @@
     saveLiveSession();
     renderTimerStrip();
     renderExerciseList();
+    window.RimReachNative?.triggerHaptic('light');
+    pushNativeTimerState();
   }
 
   function resetLiveTimer() {
     liveSession = createBlankLiveSession(selectedWorkoutId);
     saveLiveSession();
     stopRestTimer();
+    window.RimReachNative?.endLiveActivity();
     renderTimerStrip();
     renderTrainView();
     showToast('Reset');
@@ -646,6 +685,9 @@
     if (!target) {
       document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
     }
+    window.RimReachNative?.scheduleRestNotification(restEndAt, getRestDoneSubtitle(target));
+    window.RimReachNative?.triggerHaptic('light');
+    pushNativeTimerState();
     updateTimerStripVisibility();
     updateTick();
   }
@@ -659,6 +701,8 @@
     const restInline = document.getElementById('rest-inline');
     if (restInline) restInline.hidden = true;
     document.querySelectorAll('[data-set-rest-pill]').forEach(el => el.remove());
+    window.RimReachNative?.cancelRestNotification();
+    pushNativeTimerState();
     updateTimerStripVisibility();
   }
 
@@ -689,6 +733,7 @@
         const completedTarget = restTarget;
         stopRestTimer();
         playRestBeep();
+        window.RimReachNative?.triggerHaptic('success');
         showRestGoOverlay(completedTarget);
       } else {
         const formatted = formatDuration(Math.ceil(remMs / 1000));
@@ -715,9 +760,14 @@
 
   function updateTimerStripVisibility() {
     const strip = document.getElementById('timer-strip');
-    if (!strip) return;
+    const warmupBar = document.getElementById('court-warmup-bar');
     const onCourtDay = currentView === 'train' && isCourtWorkout(selectedWorkoutId);
-    strip.hidden = onCourtDay ? !isTimerRunning() : !(currentView === 'train' || isTimerRunning());
+    if (strip) {
+      strip.hidden = onCourtDay ? !isTimerRunning() : !(currentView === 'train' || isTimerRunning());
+    }
+    if (warmupBar) {
+      warmupBar.hidden = !onCourtDay;
+    }
   }
 
   function renderTimerStrip() {
@@ -863,25 +913,21 @@
       ? (todayWarmupDone ? 'Warmup · Done today' : 'Warmup · Not done')
       : `${workout.targetMinutes}m · ${doneSets}/${totalSets} sets`;
 
-    const warmupCard = document.getElementById('court-warmup-card');
-    if (warmupCard) {
-      warmupCard.hidden = !isCourt;
-      if (isCourt) {
-        warmupCard.classList.toggle('is-done', todayWarmupDone);
-        const titleEl = document.getElementById('court-warmup-title');
-        const subEl = document.getElementById('court-warmup-sub');
-        const btnNotDone = document.getElementById('btn-court-warmup-not-done');
-        const btnDone = document.getElementById('btn-court-warmup-done');
-        if (titleEl) {
-          titleEl.textContent = todayWarmupDone ? 'Court Warmup Done' : 'Court Warmup';
-        }
-        if (subEl) {
-          subEl.textContent = todayWarmupDone
-            ? `Marked done for today (${formatDateShort(new Date().toISOString())}).`
-            : 'No phone timer needed — memorize the drills and mark when done.';
-        }
-        if (btnNotDone) btnNotDone.setAttribute('aria-pressed', String(!todayWarmupDone));
-        if (btnDone) btnDone.setAttribute('aria-pressed', String(todayWarmupDone));
+    const warmupBar = document.getElementById('court-warmup-bar');
+    if (warmupBar) {
+      warmupBar.hidden = !(currentView === 'train' && isCourt);
+      warmupBar.classList.toggle('is-done', todayWarmupDone);
+      const subEl = document.getElementById('court-warmup-bar-sub');
+      const textEl = document.getElementById('court-warmup-switch-text');
+      const switchBtn = document.getElementById('btn-court-warmup-switch');
+      if (subEl) {
+        subEl.textContent = todayWarmupDone ? 'Today · Completed' : 'Today · Not done';
+      }
+      if (textEl) {
+        textEl.textContent = todayWarmupDone ? 'Done' : 'Not done';
+      }
+      if (switchBtn) {
+        switchBtn.setAttribute('aria-checked', String(todayWarmupDone));
       }
     }
 
@@ -1129,6 +1175,7 @@
     const dayTotals = [];
     const today = new Date();
     today.setHours(12, 0, 0, 0);
+    const todayKey = toLocalDateKey(today);
 
     for (let i = 13; i >= 0; i--) {
       const d = new Date(today.getTime() - i * 86400000);
@@ -1148,19 +1195,28 @@
       if (bballStatus.completed && !bballStatus.doubleCounted) {
         bballMins += bballStatus.durationMinutes;
       }
+      const warmupDone = isCourtWarmupDone(key);
       const totalMins = plyoMins + bballMins;
       const parts = [];
       if (plyoMins > 0) parts.push(`Plyo ${plyoMins}m`);
       if (bballMins > 0) parts.push(`Basketball ${bballMins}m`);
+      const fullDateLabel = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
       dayTotals.push({
+        dateKey: key,
+        isToday: key === todayKey,
         label: d.toLocaleDateString(undefined, { weekday: 'narrow' }),
-        dateTitle: `${formatDateShort(d.toISOString())}: ${totalMins} min${parts.length ? ` (${parts.join(', ')})` : ''}`,
+        fullDateLabel,
+        dateTitle: `${fullDateLabel}: ${totalMins > 0 ? `${totalMins} min${parts.length ? ` (${parts.join(', ')})` : ''}` : 'Rest day'}`,
         plyoMins,
         bballMins,
-        totalMins
+        totalMins,
+        sessions: daySessions,
+        bballStatus,
+        warmupDone
       });
     }
 
+    volumeChartDays = dayTotals;
     const maxMins = Math.max(60, ...dayTotals.map(d => d.totalMins));
     chartEl.innerHTML = dayTotals.map(d => {
       const totalPx = d.totalMins > 0 ? Math.max(10, Math.round((d.totalMins / maxMins) * 76)) : 4;
@@ -1182,12 +1238,19 @@
         const cls = d.plyoMins > 65 ? 'is-long' : 'has-work';
         barInner = `<div class="bar-fill ${cls}" style="block-size:${totalPx}px"></div>`;
       }
-      return `<div class="bar-col" title="${escapeHtml(d.dateTitle)}">
+      const isActive = volumeChartActiveKey === d.dateKey;
+      return `<button type="button" class="bar-col${isActive ? ' is-active' : ''}" data-chart-date="${d.dateKey}" aria-label="${escapeHtml(d.dateTitle)}" aria-expanded="${isActive}">
         ${d.totalMins > 0 ? `<span class="bar-val">${d.totalMins}</span>` : ''}
         ${barInner}
         <span class="bar-day">${escapeHtml(d.label)}</span>
-      </div>`;
+      </button>`;
     }).join('');
+
+    if (volumeChartPinnedKey && dayTotals.some(d => d.dateKey === volumeChartPinnedKey)) {
+      showVolumeChartTooltip(volumeChartPinnedKey, { pinned: true });
+    } else {
+      hideVolumeChartTooltip({ clearPin: true });
+    }
 
     const histEl = document.getElementById('session-history-list');
     if (sessions.length === 0) {
@@ -1210,6 +1273,146 @@
           </li>`;
         }).join('')}
       </ul>`;
+    }
+  }
+
+  function showVolumeChartTooltip(dateKey, { pinned = false } = {}) {
+    const tooltipEl = document.getElementById('volume-chart-tooltip');
+    const chartEl = document.getElementById('volume-chart');
+    if (!tooltipEl || !chartEl) return;
+
+    const day = volumeChartDays.find(d => d.dateKey === dateKey);
+    if (!day) {
+      hideVolumeChartTooltip({ clearPin: true });
+      return;
+    }
+
+    volumeChartActiveKey = dateKey;
+    if (pinned) volumeChartPinnedKey = dateKey;
+
+    chartEl.querySelectorAll('.bar-col').forEach(btn => {
+      const active = btn.dataset.chartDate === dateKey;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-expanded', String(active));
+    });
+
+    const itemsHtml = [];
+
+    for (const s of day.sessions) {
+      const mins = Math.max(1, Math.round((s.durationSeconds || 0) / 60));
+      const isCourt = s.workoutId === 'day-pickup';
+      const soreness = Number.isFinite(Number(s.kneeSoreness)) ? Number(s.kneeSoreness) : 0;
+      const titleText = s.workoutTitle && s.workoutTitle !== s.workoutCode
+        ? `${escapeHtml(s.workoutTitle)} · ${mins}m`
+        : `${mins}m`;
+      itemsHtml.push(`<div class="bar-tooltip-item">
+        <div class="bar-tooltip-title">
+          <span class="cal-badge ${isCourt ? 'cal-badge-bball' : 'cal-badge-plyo'}">${escapeHtml(s.workoutCode)}</span>
+          <span>${titleText}</span>
+        </div>
+        <span class="bar-tooltip-meta">${s.totalContacts || 0} contacts · RPE ${s.rpe} · Knees ${soreness}/10</span>
+        ${s.notes ? `<span class="bar-tooltip-notes">${escapeHtml(s.notes)}</span>` : ''}
+      </div>`);
+    }
+
+    const bball = day.bballStatus;
+    if (bball && bball.scheduled) {
+      if (bball.completed && !bball.doubleCounted) {
+        itemsHtml.push(`<div class="bar-tooltip-item">
+          <div class="bar-tooltip-title">
+            <span class="cal-badge cal-badge-bball">Basketball</span>
+            <span>${escapeHtml(bball.label)} · ${bball.durationMinutes}m</span>
+          </div>
+          <span class="bar-tooltip-meta">${escapeHtml(bball.startTime)}–${escapeHtml(bball.endTime)} · Scheduled practice</span>
+        </div>`);
+      } else if (bball.cancelled) {
+        itemsHtml.push(`<div class="bar-tooltip-item">
+          <div class="bar-tooltip-title">
+            <span class="cal-badge cal-badge-cancelled">Cancelled</span>
+            <span>${escapeHtml(bball.label)}</span>
+          </div>
+          <span class="bar-tooltip-meta">${bball.cancelledByWeek ? 'Holiday week' : 'Practice cancelled'}</span>
+        </div>`);
+      } else if (!bball.completed) {
+        itemsHtml.push(`<div class="bar-tooltip-item">
+          <div class="bar-tooltip-title">
+            <span class="cal-badge cal-badge-muted">Scheduled</span>
+            <span>${escapeHtml(bball.label)} · ${bball.durationMinutes}m</span>
+          </div>
+          <span class="bar-tooltip-meta">${escapeHtml(bball.startTime)}–${escapeHtml(bball.endTime)} · Upcoming</span>
+        </div>`);
+      }
+    }
+
+    if (day.warmupDone) {
+      itemsHtml.push(`<div class="bar-tooltip-item">
+        <div class="bar-tooltip-title">
+          <span class="cal-badge cal-badge-done">Done</span>
+          <span>Court Warmup</span>
+        </div>
+      </div>`);
+    }
+
+    const bodyHtml = itemsHtml.length > 0
+      ? `<div class="bar-tooltip-list">${itemsHtml.join('')}</div>`
+      : `<p class="bar-tooltip-empty">Rest day — no training logged.</p>`;
+
+    tooltipEl.innerHTML = `
+      <div class="bar-tooltip-head">
+        <span class="bar-tooltip-date-group">
+          <span class="bar-tooltip-date">${escapeHtml(day.fullDateLabel)}</span>
+          ${day.isToday ? '<span class="cal-today-tag">Today</span>' : ''}
+        </span>
+        <span class="bar-tooltip-total">${day.totalMins > 0 ? `${day.totalMins}m` : 'Rest'}</span>
+      </div>
+      ${bodyHtml}
+    `;
+
+    tooltipEl.classList.toggle('is-pinned', Boolean(volumeChartPinnedKey));
+    tooltipEl.hidden = false;
+    positionVolumeChartTooltip(dateKey);
+  }
+
+  function positionVolumeChartTooltip(dateKey) {
+    const wrapEl = document.getElementById('volume-chart-wrap');
+    const chartEl = document.getElementById('volume-chart');
+    const tooltipEl = document.getElementById('volume-chart-tooltip');
+    if (!wrapEl || !chartEl || !tooltipEl || tooltipEl.hidden) return;
+
+    const colEl = chartEl.querySelector(`.bar-col[data-chart-date="${dateKey}"]`);
+    if (!colEl) return;
+
+    const wrapRect = wrapEl.getBoundingClientRect();
+    const colRect = colEl.getBoundingClientRect();
+    const tipWidth = tooltipEl.offsetWidth;
+    const tipHeight = tooltipEl.offsetHeight;
+
+    const colCenterX = (colRect.left - wrapRect.left) + (colRect.width / 2);
+    const maxLeft = Math.max(0, wrapRect.width - tipWidth);
+    const left = Math.max(0, Math.min(maxLeft, colCenterX - (tipWidth / 2)));
+
+    tooltipEl.style.insetInlineStart = `${Math.round(left)}px`;
+    const arrowX = Math.max(14, Math.min(tipWidth - 14, colCenterX - left));
+    tooltipEl.style.setProperty('--arrow-x', `${Math.round(arrowX)}px`);
+
+    const spaceAbove = wrapRect.top;
+    tooltipEl.classList.toggle('is-below', spaceAbove < tipHeight + 16);
+  }
+
+  function hideVolumeChartTooltip({ clearPin = false } = {}) {
+    const tooltipEl = document.getElementById('volume-chart-tooltip');
+    const chartEl = document.getElementById('volume-chart');
+    if (clearPin) volumeChartPinnedKey = null;
+    volumeChartActiveKey = null;
+    if (tooltipEl) {
+      tooltipEl.hidden = true;
+      tooltipEl.classList.remove('is-pinned', 'is-below');
+    }
+    if (chartEl) {
+      chartEl.querySelectorAll('.bar-col.is-active').forEach(btn => {
+        btn.classList.remove('is-active');
+        btn.setAttribute('aria-expanded', 'false');
+      });
     }
   }
 
@@ -1572,7 +1775,46 @@
     }
   }
 
+  function renderStorageSettings() {
+    const storage = window.RimReachStorage;
+    if (!storage) return;
+    const mode = storage.getStorageMode() || 'cloud';
+    const isDevice = mode === 'device';
+
+    const summary = document.getElementById('storage-mode-summary');
+    if (summary) {
+      summary.textContent = isDevice ? 'Saved on this device (offline)' : 'Cloud sync (Massimo PostgreSQL)';
+    }
+
+    document.querySelectorAll('#storage-switcher [data-storage-mode]').forEach(btn => {
+      const active = btn.dataset.storageMode === mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', String(active));
+    });
+
+    const serverUrlInput = document.getElementById('profile-server-url');
+    if (serverUrlInput && document.activeElement !== serverUrlInput) {
+      serverUrlInput.value = storage.getCloudServerUrl() || window.location.origin;
+    }
+
+    const syncToCloudBtn = document.getElementById('btn-sync-device-to-cloud');
+    if (syncToCloudBtn) {
+      syncToCloudBtn.hidden = isDevice || !storage.hasLocalData();
+    }
+
+    const copyToDeviceBtn = document.getElementById('btn-copy-cloud-to-device');
+    if (copyToDeviceBtn) {
+      copyToDeviceBtn.hidden = isDevice || !appState;
+    }
+
+    const logoutBtn = document.getElementById('btn-logout');
+    if (logoutBtn) {
+      logoutBtn.hidden = isDevice;
+    }
+  }
+
   function renderProfileView({ forceInputs = false } = {}) {
+    renderStorageSettings();
     renderUnitSwitcher();
 
     const equipment = Array.isArray(appState.equipment) ? appState.equipment : [];
@@ -2476,14 +2718,10 @@
       }
     });
 
-    const warmupCard = document.getElementById('court-warmup-card');
-    if (warmupCard) {
-      warmupCard.addEventListener('click', e => {
-        const btn = e.target.closest('[data-court-warmup-set]');
-        if (!btn) return;
-        const nextDone = btn.dataset.courtWarmupSet === 'true';
-        if (nextDone === isCourtWarmupDone()) return;
-        setCourtWarmupStatus(toLocalDateKey(new Date()), nextDone);
+    const warmupSwitch = document.getElementById('btn-court-warmup-switch');
+    if (warmupSwitch) {
+      warmupSwitch.addEventListener('click', () => {
+        setCourtWarmupStatus(toLocalDateKey(new Date()), !isCourtWarmupDone());
       });
     }
 
@@ -3160,6 +3398,71 @@
       }
     });
 
+    // --- Last 14 Days Volume Chart Tooltip (Hover on Desktop, Tap/Click on Mobile) ---
+    const volumeChartWrap = document.getElementById('volume-chart-wrap');
+    const volumeChartEl = document.getElementById('volume-chart');
+    if (volumeChartWrap && volumeChartEl) {
+      volumeChartEl.addEventListener('pointerover', e => {
+        if (e.pointerType !== 'mouse') return;
+        const col = e.target.closest('[data-chart-date]');
+        if (!col) return;
+        showVolumeChartTooltip(col.dataset.chartDate, { pinned: false });
+      });
+
+      volumeChartWrap.addEventListener('pointerleave', e => {
+        if (e.pointerType !== 'mouse') return;
+        if (volumeChartPinnedKey) {
+          showVolumeChartTooltip(volumeChartPinnedKey, { pinned: true });
+        } else {
+          hideVolumeChartTooltip();
+        }
+      });
+
+      volumeChartEl.addEventListener('click', e => {
+        const col = e.target.closest('[data-chart-date]');
+        if (!col) return;
+        const dateKey = col.dataset.chartDate;
+        if (volumeChartPinnedKey === dateKey) {
+          hideVolumeChartTooltip({ clearPin: true });
+        } else {
+          showVolumeChartTooltip(dateKey, { pinned: true });
+        }
+      });
+
+      volumeChartEl.addEventListener('focusin', e => {
+        const col = e.target.closest('[data-chart-date]');
+        if (!col) return;
+        showVolumeChartTooltip(col.dataset.chartDate, { pinned: false });
+      });
+
+      volumeChartWrap.addEventListener('focusout', e => {
+        if (e.relatedTarget && volumeChartWrap.contains(e.relatedTarget)) return;
+        if (volumeChartPinnedKey) {
+          showVolumeChartTooltip(volumeChartPinnedKey, { pinned: true });
+        } else {
+          hideVolumeChartTooltip();
+        }
+      });
+
+      document.addEventListener('click', e => {
+        if (!volumeChartActiveKey && !volumeChartPinnedKey) return;
+        if (volumeChartWrap.contains(e.target)) return;
+        hideVolumeChartTooltip({ clearPin: true });
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && (volumeChartActiveKey || volumeChartPinnedKey)) {
+          hideVolumeChartTooltip({ clearPin: true });
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (volumeChartActiveKey) {
+          positionVolumeChartTooltip(volumeChartActiveKey);
+        }
+      });
+    }
+
     const logoutBtn = document.getElementById('btn-logout');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async () => {
@@ -3172,6 +3475,114 @@
         } finally {
           logoutBtn.disabled = false;
         }
+      });
+    }
+
+    // Storage mode picker on Auth/Welcome Gate
+    const btnChooseDevice = document.getElementById('btn-choose-device-mode');
+    if (btnChooseDevice) {
+      btnChooseDevice.addEventListener('click', async () => {
+        window.RimReachStorage?.setStorageMode('device');
+        await enterDeviceMode();
+      });
+    }
+
+    const btnChooseCloud = document.getElementById('btn-choose-cloud-mode');
+    if (btnChooseCloud) {
+      btnChooseCloud.addEventListener('click', async () => {
+        window.RimReachStorage?.setStorageMode('cloud');
+        const cloudPanel = document.getElementById('auth-cloud-panel');
+        if (cloudPanel) cloudPanel.hidden = false;
+        btnChooseCloud.classList.add('is-selected');
+        btnChooseDevice?.classList.remove('is-selected');
+        await connectCloudAuth();
+      });
+    }
+
+    const btnAuthConnect = document.getElementById('btn-auth-connect-server');
+    if (btnAuthConnect) {
+      btnAuthConnect.addEventListener('click', async () => {
+        const input = document.getElementById('auth-server-url');
+        if (input) {
+          window.RimReachStorage?.setCloudServerUrl(input.value);
+        }
+        window.RimReachStorage?.setStorageMode('cloud');
+        await connectCloudAuth({ forceReload: true });
+      });
+    }
+
+    // Storage switcher in Profile tab
+    document.querySelectorAll('#storage-switcher [data-storage-mode]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nextMode = btn.dataset.storageMode;
+        const currentMode = window.RimReachStorage?.getStorageMode() || 'cloud';
+        if (nextMode === currentMode) return;
+
+        window.RimReachStorage?.setStorageMode(nextMode);
+        if (nextMode === 'device') {
+          if (appState) {
+            window.RimReachStorage?.importIntoLocal(appState, 'merge');
+          }
+          await enterDeviceMode();
+          showToast('Switched to On-Device storage');
+        } else {
+          appState = null;
+          currentUserId = null;
+          await connectCloudAuth();
+        }
+      });
+    });
+
+    const btnSaveServerUrl = document.getElementById('btn-save-server-url');
+    if (btnSaveServerUrl) {
+      btnSaveServerUrl.addEventListener('click', async () => {
+        const input = document.getElementById('profile-server-url');
+        if (!input) return;
+        const nextUrl = input.value.trim();
+        window.RimReachStorage?.setCloudServerUrl(nextUrl);
+        try {
+          const healthUrl = window.RimReachStorage.resolveApiUrl('/api/health');
+          const res = await fetch(healthUrl);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error('Server did not respond OK');
+          showToast(`Connected (${data.storage || 'ok'})`);
+          if (window.RimReachStorage?.getStorageMode() === 'cloud') {
+            await connectCloudAuth({ forceReload: true });
+          }
+        } catch {
+          showToast('Saved URL (could not reach server right now)');
+        }
+      });
+    }
+
+    const btnSyncToCloud = document.getElementById('btn-sync-device-to-cloud');
+    if (btnSyncToCloud) {
+      btnSyncToCloud.addEventListener('click', async () => {
+        if (!window.RimReachStorage) return;
+        btnSyncToCloud.disabled = true;
+        try {
+          const localData = window.RimReachStorage.readLocalRaw();
+          appState = await api('/api/state/import', {
+            method: 'POST',
+            body: JSON.stringify({ state: localData, mode: 'merge' })
+          });
+          renderAll();
+          showToast('Local data merged into Cloud');
+        } catch (err) {
+          showToast(err.message || 'Upload failed');
+        } finally {
+          btnSyncToCloud.disabled = false;
+        }
+      });
+    }
+
+    const btnCopyToDevice = document.getElementById('btn-copy-cloud-to-device');
+    if (btnCopyToDevice) {
+      btnCopyToDevice.addEventListener('click', () => {
+        if (!appState || !window.RimReachStorage) return;
+        window.RimReachStorage.importIntoLocal(appState, 'replace');
+        renderStorageSettings();
+        showToast('Saved backup copy to device');
       });
     }
   }
@@ -3296,19 +3707,94 @@
     }
   }
 
-  async function initAuth() {
+  async function enterDeviceMode() {
     const shell = document.querySelector('.app-shell');
     const authGate = document.getElementById('auth-gate');
+    const appContent = document.getElementById('app-content');
+    const profileAuthSlot = document.getElementById('profile-auth-slot');
+    const profileAccountName = document.getElementById('profile-account-name');
+    const profileAccountEmail = document.getElementById('profile-account-email');
     const signInMount = document.getElementById('clerk-auth-mount');
 
-    shell.classList.add('is-signed-out');
+    if (signInMounted && signInMount && clerkInstance) {
+      try { clerkInstance.unmountSignIn(signInMount); } catch {}
+      signInMounted = false;
+    }
 
-    const configRes = await fetch('/api/config');
-    const config = await configRes.json().catch(() => ({}));
-    if (!config.publishableKey) {
-      authGate.hidden = false;
-      signInMount.innerHTML = '<p class="meta-inline">Clerk publishable key is not configured on the server.</p>';
+    currentUserId = 'local_device';
+    shell.classList.remove('is-signed-out');
+    authGate.hidden = true;
+    appContent.hidden = false;
+    requestAnimationFrame(() => positionMobileNavPill(currentView, { immediate: true }));
+
+    if (profileAuthSlot) {
+      profileAuthSlot.innerHTML = '<span class="storage-mode-icon" style="inline-size:36px;block-size:36px;border-radius:10px;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2.5"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg></span>';
+    }
+    if (profileAccountName) profileAccountName.textContent = 'On-Device Profile';
+    if (profileAccountEmail) profileAccountEmail.textContent = 'Stored locally on this device';
+
+    liveSession = loadLiveSession();
+    restEndAt = liveSession.restEndAt && liveSession.restEndAt > Date.now() ? liveSession.restEndAt : null;
+    restTarget = restEndAt ? (liveSession.restTarget || null) : null;
+    document.getElementById('rest-inline').hidden = !(restEndAt && restEndAt > Date.now());
+
+    try {
+      await refreshState();
+    } catch (err) {
+      showToast(err.message || 'Could not load local data');
+    }
+  }
+
+  let cloudListenerAttached = false;
+
+  async function connectCloudAuth({ forceReload = false } = {}) {
+    const shell = document.querySelector('.app-shell');
+    const authGate = document.getElementById('auth-gate');
+    const appContent = document.getElementById('app-content');
+    const cloudPanel = document.getElementById('auth-cloud-panel');
+    const signInMount = document.getElementById('clerk-auth-mount');
+    const serverUrlInput = document.getElementById('auth-server-url');
+    const serverStatus = document.getElementById('auth-server-status');
+
+    const storage = window.RimReachStorage;
+    if (serverUrlInput && storage) {
+      serverUrlInput.value = storage.getCloudServerUrl() || window.location.origin;
+    }
+
+    if (cloudPanel) cloudPanel.hidden = false;
+    document.getElementById('btn-choose-cloud-mode')?.classList.add('is-selected');
+    document.getElementById('btn-choose-device-mode')?.classList.remove('is-selected');
+
+    if (clerkInstance && !forceReload) {
+      await syncAuthUi();
       return;
+    }
+
+    shell.classList.add('is-signed-out');
+    appContent.hidden = true;
+    authGate.hidden = false;
+
+    const configUrl = storage ? storage.resolveApiUrl('/api/config') : '/api/config';
+    if (serverStatus) serverStatus.textContent = 'Connecting to server…';
+
+    let config = {};
+    try {
+      const configRes = await fetch(configUrl);
+      config = await configRes.json().catch(() => ({}));
+      if (!configRes.ok) throw new Error('Server error');
+    } catch {
+      if (serverStatus) serverStatus.textContent = 'Could not reach Cloud Server. Check URL or switch to On-Device.';
+      if (signInMount) signInMount.innerHTML = '';
+      return;
+    }
+
+    if (!config.publishableKey) {
+      if (serverStatus) serverStatus.textContent = 'Clerk publishable key is not configured on the server.';
+      return;
+    }
+
+    if (serverStatus) {
+      serverStatus.textContent = `Connected (${config.storage === 'postgres' ? 'PostgreSQL' : 'Server'})`;
     }
 
     clerkInstance = await loadClerkScript(config.publishableKey);
@@ -3318,18 +3804,47 @@
       }
     });
 
-    let lastHandledUserId = undefined;
-    const handleAuthChange = async () => {
-      const nextId = clerkInstance.user ? clerkInstance.user.id : null;
-      if (nextId === lastHandledUserId) return;
-      lastHandledUserId = nextId;
+    if (!cloudListenerAttached) {
+      cloudListenerAttached = true;
+      let lastHandledUserId = undefined;
+      const handleAuthChange = async () => {
+        if (window.RimReachStorage?.getStorageMode() === 'device') return;
+        const nextId = clerkInstance.user ? clerkInstance.user.id : null;
+        if (nextId === lastHandledUserId) return;
+        lastHandledUserId = nextId;
+        await syncAuthUi();
+      };
+      await handleAuthChange();
+      clerkInstance.addListener(() => {
+        handleAuthChange();
+      });
+    } else {
       await syncAuthUi();
-    };
+    }
+  }
 
-    await handleAuthChange();
-    clerkInstance.addListener(() => {
-      handleAuthChange();
-    });
+  async function initAuth() {
+    const shell = document.querySelector('.app-shell');
+    const authGate = document.getElementById('auth-gate');
+    const storage = window.RimReachStorage;
+
+    const mode = storage ? storage.getStorageMode() : 'cloud';
+    if (mode === 'device') {
+      await enterDeviceMode();
+      return;
+    }
+    if (mode === 'cloud') {
+      await connectCloudAuth();
+      return;
+    }
+
+    // First-time launch: let the user pick Save on Device or Cloud Sync
+    shell.classList.add('is-signed-out');
+    authGate.hidden = false;
+    const serverUrlInput = document.getElementById('auth-server-url');
+    if (serverUrlInput && storage) {
+      serverUrlInput.value = storage.getCloudServerUrl() || window.location.origin;
+    }
   }
 
   const appBootStartedAt = performance.now();

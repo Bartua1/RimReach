@@ -96,6 +96,16 @@ const MIME_TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 
+function applyCorsHeaders(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+}
+
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
@@ -172,15 +182,30 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
 
+  applyCorsHeaders(req, res);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
   try {
     // Health endpoint for Tailscale / systemd / Docker monitoring
     if (req.method === 'GET' && pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
+      const db = await store.checkDatabaseHealth();
+      return sendJson(res, 200, {
+        ok: true,
+        storage: db.backend,
+        uptime: Math.round(process.uptime())
+      });
     }
 
     // Public frontend config (publishable key only — never secret key)
     if (req.method === 'GET' && pathname === '/api/config') {
-      return sendJson(res, 200, { publishableKey: CLERK_PUBLISHABLE_KEY });
+      return sendJson(res, 200, {
+        publishableKey: CLERK_PUBLISHABLE_KEY,
+        storage: store.getStorageBackend()
+      });
     }
 
     if (pathname.startsWith('/api/')) {
@@ -190,33 +215,39 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === 'GET' && pathname === '/api/state') {
-        return sendJson(res, 200, store.getFullState(user));
+        return sendJson(res, 200, await store.getFullState(user));
+      }
+
+      if (req.method === 'POST' && pathname === '/api/state/import') {
+        const body = await readJsonBody(req);
+        const state = await store.importState(user, body.state || body, body.mode || 'merge');
+        return sendJson(res, 200, state);
       }
 
       if (req.method === 'POST' && pathname === '/api/sessions') {
         const body = await readJsonBody(req);
-        const result = store.addSession(user, body);
+        const result = await store.addSession(user, body);
         return sendJson(res, 201, result);
       }
 
       if (req.method === 'PATCH' && pathname.startsWith('/api/sessions/')) {
         const id = decodeURIComponent(pathname.slice('/api/sessions/'.length));
         const body = await readJsonBody(req);
-        const state = store.updateSession(user, id, body);
+        const state = await store.updateSession(user, id, body);
         if (!state) return sendJson(res, 404, { error: 'Session not found' });
         return sendJson(res, 200, state);
       }
 
       if (req.method === 'DELETE' && pathname.startsWith('/api/sessions/')) {
         const id = decodeURIComponent(pathname.slice('/api/sessions/'.length));
-        return sendJson(res, 200, store.deleteSession(user, id));
+        return sendJson(res, 200, await store.deleteSession(user, id));
       }
 
       const exerciseUpdateMatch = pathname.match(/^\/api\/workouts\/([^/]+)\/exercises\/([^/]+)$/);
       if (req.method === 'PATCH' && exerciseUpdateMatch) {
         const [, workoutId, exerciseId] = exerciseUpdateMatch.map(decodeURIComponent);
         const body = await readJsonBody(req);
-        const state = store.updateExercise(user, workoutId, exerciseId, body);
+        const state = await store.updateExercise(user, workoutId, exerciseId, body);
         if (!state) return sendJson(res, 404, { error: 'Workout or exercise not found' });
         return sendJson(res, 200, state);
       }
@@ -225,50 +256,50 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && exerciseAddMatch) {
         const workoutId = decodeURIComponent(exerciseAddMatch[1]);
         const body = await readJsonBody(req);
-        const state = store.addExercise(user, workoutId, body);
+        const state = await store.addExercise(user, workoutId, body);
         if (!state) return sendJson(res, 404, { error: 'Workout not found' });
         return sendJson(res, 201, state);
       }
 
       if (req.method === 'POST' && pathname === '/api/jump-tests') {
         const body = await readJsonBody(req);
-        return sendJson(res, 201, store.addJumpTest(user, body));
+        return sendJson(res, 201, await store.addJumpTest(user, body));
       }
 
       if (req.method === 'DELETE' && pathname.startsWith('/api/jump-tests/')) {
         const id = decodeURIComponent(pathname.slice('/api/jump-tests/'.length));
-        return sendJson(res, 200, store.deleteJumpTest(user, id));
+        return sendJson(res, 200, await store.deleteJumpTest(user, id));
       }
 
       if (req.method === 'PATCH' && pathname === '/api/settings') {
         const body = await readJsonBody(req);
-        return sendJson(res, 200, store.updateSettings(user, body));
+        return sendJson(res, 200, await store.updateSettings(user, body));
       }
 
       if (req.method === 'PATCH' && pathname === '/api/basketball-schedule') {
         const body = await readJsonBody(req);
-        return sendJson(res, 200, store.updateBasketballSchedule(user, body));
+        return sendJson(res, 200, await store.updateBasketballSchedule(user, body));
       }
 
       if (req.method === 'POST' && pathname === '/api/basketball-schedule/cancel-date') {
         const body = await readJsonBody(req);
-        return sendJson(res, 200, store.setBasketballDateCancelled(user, body.date, Boolean(body.cancelled)));
+        return sendJson(res, 200, await store.setBasketballDateCancelled(user, body.date, Boolean(body.cancelled)));
       }
 
       if (req.method === 'POST' && pathname === '/api/basketball-schedule/cancel-week') {
         const body = await readJsonBody(req);
-        return sendJson(res, 200, store.setBasketballWeekCancelled(user, body.weekStart || body.date, Boolean(body.cancelled)));
+        return sendJson(res, 200, await store.setBasketballWeekCancelled(user, body.weekStart || body.date, Boolean(body.cancelled)));
       }
 
       if (req.method === 'POST' && pathname === '/api/court-warmup') {
         const body = await readJsonBody(req);
-        return sendJson(res, 200, store.setCourtWarmup(user, body.date, Boolean(body.done)));
+        return sendJson(res, 200, await store.setCourtWarmup(user, body.date, Boolean(body.done)));
       }
 
       if (req.method === 'PATCH' && pathname.startsWith('/api/equipment/')) {
         const id = decodeURIComponent(pathname.slice('/api/equipment/'.length));
         const body = await readJsonBody(req);
-        const state = store.updateEquipment(user, id, body);
+        const state = await store.updateEquipment(user, id, body);
         if (!state) return sendJson(res, 404, { error: 'Equipment not found' });
         return sendJson(res, 200, state);
       }
@@ -283,5 +314,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`RimReach Plyo Trainer running at http://${HOST}:${PORT}`);
+  console.log(`RimReach Plyo Trainer running at http://${HOST}:${PORT} (storage: ${store.getStorageBackend()})`);
 });
